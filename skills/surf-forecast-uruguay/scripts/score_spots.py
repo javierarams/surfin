@@ -6,7 +6,7 @@ Usage:
     python3 score_spots.py <normalized.json> <spots.json> --region "Maldonado"
 
 Input:
-    normalized.json: output of parse_windguru.py (stations → days → stats)
+    normalized.json: output of parse_windguru.py (stations → days → hours)
     spots.json:      references/spots.json
 
 Output (stdout): JSON
@@ -14,23 +14,32 @@ Output (stdout): JSON
       "by_day": [
         {
           "date": "2026-05-22",
-          "weekday": "viernes",
+          "weekday": "friday",
           "best": [
-            {"spot": "Montoya", "region": "Maldonado", "score": 78,
+            {"spot": "Montoya", "slug": "montoya", "region": "Maldonado",
+             "slot": "tarde", "score": 78, "rating": "good", "surfable": true,
+             "components": {"wind": 40, "swell_dir": 15, "wave": 23},
              "wind": "...", "swell": "...", "flags": ["🔥 potente"],
-             "rating": "good"},
+             "slots": {"manana": {"score": 41, ..., "from": "06:00", "to": "12:00"},
+                       "tarde":  {"score": 78, ..., "from": "12:00", "to": "19:42"}}},
             ...
           ]
         }
       ]
     }
 
-Scoring (per spot, per day):
+Every day is scored per slot: Mañana 06-12 and Tarde 12-21 (local time), each cut to the
+station's daylight (sunrise to sunset). Night hours are not scored. Each daylight hour of a
+slot is scored with the rules below and the slot takes the mean of every component over its
+hours (an hour without wave data counts for the wind only). The day's row carries the best
+slot's numbers, so "best" is ranked by the best slot of each spot.
+
+Scoring (per spot, per hour):
   Wind match (40 pts):    direction matches viento_optimo +40, ±1 step +20, onshore -20
   Swell direction (30):   matches swell_optimo +30, ±1 step +15
   Wave size (30):         >0.5m & >8s +15, >1.0m & >10s +30, >1.5m & >12s +30 + "🔥 potente"
 
-Threshold: score ≥ 50 AND swell_m_max > 0.3
+Threshold: slot score ≥ 50 AND the slot's max swell > 0.3 m
 Rating: ✅ good ≥70   ⚠️ mid 50–69   ❌ bad <50
 
 Every spot is scored against the station in its own windguru_id. If normalized.json has no
@@ -39,7 +48,10 @@ forecast for one of them, the script names the spots and exits with status 1.
 
 import argparse
 import json
+import math
 import sys
+
+from parse_windguru import circular_mean, deg_to_cardinal
 
 CARDINALS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
              "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
@@ -127,34 +139,106 @@ def rate(score: int) -> str:
     return "bad"
 
 
-def score_spot_day(spot: dict, day: dict) -> dict:
-    stats = day.get("stats", {})
-    wind_card = stats.get("wind_card_dom")
-    swell_card = stats.get("swell_card_dom")
-    wind_score = score_wind(wind_card, spot.get("viento_optimo", []))
-    swell_dir_score = score_swell_dir(swell_card, spot.get("swell_optimo", []))
-    wave_score, flags = score_wave(stats.get("swell_m_max"), stats.get("swell_period_s_max"))
-    total = wind_score + swell_dir_score + wave_score
-    surfable = total >= 50 and (stats.get("swell_m_max") or 0) > 0.3
+SLOTS = (("manana", "Mañana", "06:00", "12:00"),
+         ("tarde", "Tarde", "12:00", "21:00"))
 
+
+def slot_window(start: str, end: str, sunrise: str | None, sunset: str | None) -> tuple[str, str]:
+    return max(start, sunrise or start), min(end, sunset or end)
+
+
+def slot_of(local: str, sunrise: str | None, sunset: str | None) -> str | None:
+    """Slot key of an hour ("HH:MM", local time), or None at night or outside every slot."""
+    for key, _, start, end in SLOTS:
+        lo, hi = slot_window(start, end, sunrise, sunset)
+        if lo <= local < hi:
+            return key
+    return None
+
+
+def half_up(value: float) -> int:
+    return math.floor(value + 0.5)
+
+
+def mean(values: list[float]) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+def score_hour(spot: dict, hour: dict) -> dict:
+    """Components for one forecast hour; None where the hour lacks the data."""
+    wave = None
+    potente = False
+    if hour.get("swell_m") is not None and hour.get("swell_period_s") is not None:
+        wave, flags = score_wave(hour["swell_m"], hour["swell_period_s"])
+        potente = bool(flags)
+    return {
+        "wind": (score_wind(hour["wind_card"], spot.get("viento_optimo", []))
+                 if hour.get("wind_card") else None),
+        "swell_dir": (score_swell_dir(hour["swell_card"], spot.get("swell_optimo", []))
+                      if hour.get("swell_card") else None),
+        "wave": wave,
+        "potente": potente,
+    }
+
+
+def score_spot_slot(spot: dict, hours: list[dict], window: tuple[str, str]) -> dict:
+    per_hour = [score_hour(spot, h) for h in hours]
+    components = {}
+    for key in ("wind", "swell_dir", "wave"):
+        avg = mean([c[key] for c in per_hour if c[key] is not None])
+        components[key] = half_up(avg) if avg is not None else 0
+    total = sum(components.values())
+
+    winds = [h["wind_kt"] for h in hours if h.get("wind_kt") is not None]
+    wind_dirs = [h["wind_dir"] for h in hours if h.get("wind_dir") is not None]
+    swells = [h["swell_m"] for h in hours if h.get("swell_m") is not None]
+    periods = [h["swell_period_s"] for h in hours if h.get("swell_period_s") is not None]
+    swell_dirs = [h["swell_dir"] for h in hours if h.get("swell_dir") is not None]
+    wind_card = deg_to_cardinal(circular_mean(wind_dirs))
+    swell_card = deg_to_cardinal(circular_mean(swell_dirs))
+    swell_max = round(max(swells), 2) if swells else None
+    period_max = round(max(periods), 1) if periods else None
+    wind_avg = round(sum(winds) / len(winds), 1) if winds else None
+    wind_max = round(max(winds), 1) if winds else None
+
+    return {
+        "score": total,
+        "rating": rate(total),
+        "surfable": total >= 50 and (swell_max or 0) > 0.3,
+        "components": components,
+        "wind": f"{wind_card or '?'} {wind_avg if wind_avg is not None else '?'}kt"
+                f" (max {wind_max if wind_max is not None else '?'}kt)",
+        "swell": (f"{swell_max}m / {period_max}s {swell_card or '?'}"
+                  if swell_max is not None else "sin datos de oleaje"),
+        "flags": ["🔥 potente"] if any(c["potente"] for c in per_hour) else [],
+        "from": window[0],
+        "to": window[1],
+    }
+
+
+def score_spot_day(spot: dict, day: dict, sunrise: str | None, sunset: str | None) -> dict | None:
+    """Score every slot of the day from its daylight hours. The day's row carries the
+    best slot's numbers (the earlier slot wins a tie) and every slot under "slots";
+    None when no daylight hour of the day falls in a slot."""
+    by_slot: dict[str, list[dict]] = {}
+    for hour in day.get("hours", []):
+        key = slot_of(hour.get("local", ""), sunrise, sunset)
+        if key:
+            by_slot.setdefault(key, []).append(hour)
+    slots = {key: score_spot_slot(spot, by_slot[key], slot_window(start, end, sunrise, sunset))
+             for key, _, start, end in SLOTS if key in by_slot}
+    if not slots:
+        return None
+    best = max(slots, key=lambda k: slots[k]["score"])
+    row = slots[best]
     return {
         "spot": spot.get("name"),
         "slug": spot.get("slug"),
         "region": spot.get("region"),
-        "score": total,
-        "rating": rate(total),
-        "surfable": surfable,
-        "components": {
-            "wind": wind_score,
-            "swell_dir": swell_dir_score,
-            "wave": wave_score,
-        },
-        "wind": f"{wind_card or '?'} {stats.get('wind_kt_avg') or '?'}kt"
-                f" (max {stats.get('wind_kt_max') or '?'}kt)",
-        "swell": (f"{stats.get('swell_m_max')}m / "
-                  f"{stats.get('swell_period_s_max')}s {swell_card or '?'}"
-                  if stats.get("swell_m_max") is not None else "sin datos de oleaje"),
-        "flags": flags,
+        "slot": best,
+        **{k: row[k] for k in ("score", "rating", "surfable", "components", "wind", "swell",
+                               "flags")},
+        "slots": slots,
         "windguru_id": spot.get("windguru_id"),
     }
 
@@ -164,10 +248,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("normalized", help="Path to normalized.json from parse_windguru.py")
     ap.add_argument("spots", help="Path to spots.json")
     ap.add_argument("--region", help="Filter to spots in this region")
-    ap.add_argument("--min-score", type=int, default=0,
-                    help="Drop spots below this score (default: 0 = keep all)")
+    ap.add_argument("--min-score", type=int,
+                    help="Drop spots whose best slot of the day scores below this (default: keep all)")
     ap.add_argument("--top", type=int, default=10,
-                    help="Top N spots per day (default: 10)")
+                    help="Top N spots per day, 0 for all (default: 10)")
     args = ap.parse_args(argv)
 
     with open(args.normalized) as f:
@@ -204,19 +288,24 @@ def main(argv: list[str]) -> int:
             if day is None:
                 continue
             weekday = day["weekday"]
-            row = score_spot_day(spot, day)
+            row = score_spot_day(spot, day, stations[sid].get("sunrise"),
+                                 stations[sid].get("sunset"))
+            if row is None:
+                continue
             row["station_id"] = sid
             if not stations[sid].get("wave_model_name"):
-                row["swell"] = "Windguru no publica oleaje para esta estación"
+                for scored_slot in (row, *row["slots"].values()):
+                    scored_slot["swell"] = "Windguru no publica oleaje para esta estación"
             scored.append(row)
         if not scored:
             continue
-        scored = [s for s in scored if s["score"] >= args.min_score]
+        if args.min_score is not None:
+            scored = [s for s in scored if s["score"] >= args.min_score]
         scored.sort(key=lambda x: x["score"], reverse=True)
         by_day.append({
             "date": date_key,
             "weekday": weekday,
-            "best": scored[: args.top],
+            "best": scored[: args.top] if args.top > 0 else scored,
         })
 
     used = sorted({str(s["windguru_id"]) for s in spots}, key=int)
