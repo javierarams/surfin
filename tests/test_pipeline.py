@@ -8,6 +8,7 @@ see scripts/setup.sh); they are skipped otherwise. They never open a browser.
 """
 
 import copy
+import html as html_lib
 import importlib.util
 import json
 import re
@@ -17,6 +18,7 @@ import tempfile
 import unicodedata
 import unittest
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "surf-forecast-uruguay"
@@ -298,6 +300,22 @@ class PanelTest(unittest.TestCase):
         solis = solis[:solis.index("</article>")]
         self.assertNotIn("lineup", solis)
 
+    def test_windy_maps_fold_out_at_the_station_point_and_load_on_open(self):
+        html = generate_html.render_html({"by_day": []}, {"stations": {"1911": {"lat": -34.89, "lon": -56.1}}},
+                                         self.spots_by_slug, "2026-10-20 06:00", 7)
+        card = html[html.index('id="spot-playa-honda"'):]
+        card = card[:card.index("</article>")]
+        self.assertIn('<details class="windy">', card)
+        frames = re.findall(r"<iframe ([^>]*)>", card)
+        self.assertEqual(len(frames), 2)
+        for frame, overlay in zip(frames, ("waves", "wind")):
+            self.assertNotIn(" src=", frame)
+            src = html_lib.unescape(re.search(r'data-src="([^"]*)"', frame).group(1))
+            query = parse_qs(urlparse(src).query)
+            self.assertEqual(query["overlay"], [overlay])
+            self.assertEqual((query["detailLat"], query["detailLon"]), (["-34.89"], ["-56.1"]))
+        other = html[html.index('id="spot-cuchilla-alta"'):]
+        self.assertNotIn('class="windy"', other[:other.index("</article>")])
 
     def test_card_names_its_balneario_and_department(self):
         card = self.html[self.html.index('id="spot-bikini"'):]
