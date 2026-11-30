@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import unittest
 from pathlib import Path
 
@@ -82,6 +83,16 @@ class ParseTest(unittest.TestCase):
         self.assertTrue(all(h["swell_m"] is None for h in hours))
         self.assertTrue(all(h["wind_kt"] is not None for h in hours))
 
+    def test_sun_times_are_converted_to_local_time(self):
+        station = copy.deepcopy(self.raw["stations"]["313168"])
+        local = parse_windguru.normalize_station("313168", station, "America/Montevideo")
+        station["tz"] = "Etc/GMT"
+        for model in station["models"].values():
+            model["sunrise"], model["sunset"] = "08:58", "21:58"
+        utc = parse_windguru.normalize_station("313168", station, "America/Montevideo")
+        self.assertEqual((local["sunrise"], local["sunset"]), ("05:58", "18:58"))
+        self.assertEqual((utc["sunrise"], utc["sunset"]), ("05:58", "18:58"))
+
     def test_missing_model_fails_naming_the_station(self):
         raw = copy.deepcopy(self.raw)
         del raw["stations"]["313168"]["models"]["83"]
@@ -100,6 +111,42 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(score_spots.norm_card("ONO"), "WNW")
         self.assertEqual(score_spots.norm_card("OSO"), "WSW")
         self.assertEqual(score_spots.card_distance("ONO", "WNW"), 0)
+
+    def hour(self, local: str, wind_card: str = "N", swell: bool = True) -> dict:
+        return {"local": local, "wind_kt": 8, "wind_dir": 0, "wind_card": wind_card,
+                "swell_m": 1.2 if swell else None, "swell_period_s": 11 if swell else None,
+                "swell_dir": 180 if swell else None, "swell_card": "S" if swell else None}
+
+    def test_slots_are_cut_to_daylight(self):
+        self.assertIsNone(score_spots.slot_of("05:00", "05:30", "19:40"))
+        self.assertIsNone(score_spots.slot_of("06:00", "07:50", "17:40"))
+        self.assertEqual(score_spots.slot_of("08:00", "07:50", "17:40"), "manana")
+        self.assertEqual(score_spots.slot_of("12:00", "07:50", "17:40"), "tarde")
+        self.assertIsNone(score_spots.slot_of("18:00", "07:50", "17:40"))
+        self.assertIsNone(score_spots.slot_of("21:00", "05:30", "21:30"))
+
+    def test_each_slot_is_scored_and_the_day_keeps_the_best(self):
+        spot = {"slug": "x", "name": "X", "viento_optimo": ["N"], "swell_optimo": ["S"]}
+        day = {"hours": [self.hour("03:00"), self.hour("07:00", "S"), self.hour("10:00", "S"),
+                         self.hour("13:00"), self.hour("16:00", "NNE"), self.hour("22:00")]}
+        row = score_spots.score_spot_day(spot, day, "05:30", "19:40")
+        self.assertEqual(row["slots"]["manana"]["components"], {"wind": -20, "swell_dir": 30, "wave": 30})
+        self.assertEqual(row["slots"]["tarde"]["components"], {"wind": 30, "swell_dir": 30, "wave": 30})
+        self.assertEqual(row["slot"], "tarde")
+        self.assertEqual(row["score"], 90)
+        self.assertEqual((row["slots"]["tarde"]["from"], row["slots"]["tarde"]["to"]),
+                         ("12:00", "19:40"))
+
+    def test_an_hour_without_waves_counts_for_the_wind_only(self):
+        spot = {"slug": "x", "viento_optimo": ["N"], "swell_optimo": ["S"]}
+        day = {"hours": [self.hour("07:00"), self.hour("08:00", swell=False)]}
+        row = score_spots.score_spot_day(spot, day, "05:30", "19:40")
+        self.assertEqual(row["components"], {"wind": 40, "swell_dir": 30, "wave": 30})
+
+    def test_a_night_only_day_has_no_score(self):
+        spot = {"slug": "x", "viento_optimo": ["N"], "swell_optimo": ["S"]}
+        self.assertIsNone(score_spots.score_spot_day(spot, {"hours": [self.hour("22:00")]},
+                                                     "05:30", "19:40"))
 
     def test_spot_without_its_station_fails_instead_of_borrowing_one(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -124,7 +171,8 @@ class EndToEndTest(unittest.TestCase):
             normalized = run("parse_windguru.py", str(FIXTURE))
             self.assertEqual(normalized.returncode, 0, normalized.stderr)
             (t / "normalized.json").write_text(normalized.stdout)
-            scored = run("score_spots.py", str(t / "normalized.json"), str(t / "spots.json"))
+            scored = run("score_spots.py", str(t / "normalized.json"), str(t / "spots.json"),
+                         "--top", "0")
             self.assertEqual(scored.returncode, 0, scored.stderr)
             (t / "scored.json").write_text(scored.stdout)
             html_run = run("generate_html.py", str(t / "scored.json"), str(t / "normalized.json"),
@@ -151,6 +199,11 @@ class EndToEndTest(unittest.TestCase):
         self.assertIn('id="spot-atlantida"', canelones)
         self.assertEqual(canelones.count('<table class="wg">'), 2)
         self.assertNotIn("Compartida por", canelones)
+        self.assertIn('<th scope="colgroup"', canelones)
+        self.assertIn('class="sl sl-manana"', canelones)
+        rows = [r for d in json.loads(scored.stdout)["by_day"] for r in d["best"]]
+        self.assertTrue(rows)
+        self.assertTrue(all(set(r["slots"]) <= {"manana", "tarde"} and r["slots"] for r in rows))
 
 
 class DepartmentTest(unittest.TestCase):
@@ -189,9 +242,17 @@ class PanelTest(unittest.TestCase):
     def setUp(self):
         with open(SKILL / "references" / "spots.json") as f:
             self.spots_by_slug = {s["slug"]: s for s in json.load(f)}
-        scored = {"by_day": [{"date": "2026-10-20", "weekday": "tuesday",
-                              "best": [{"slug": slug, "score": 60}
-                                       for slug in self.spots_by_slug]}]}
+        def row(slug: str, score: int, slot: str) -> dict:
+            return {"slug": slug, "score": score, "slot": slot,
+                    "slots": {slot: {"score": score, "from": "12:00", "to": "19:30"}}}
+
+        scored = {"by_day": [
+            {"date": "2026-10-20", "weekday": "tuesday",
+             "best": [row(slug, 60, "manana") for slug in self.spots_by_slug]},
+            {"date": "2026-10-21", "weekday": "wednesday",
+             "best": [row(slug, 80 if slug == "la-moza-sta-teresa" else 40, "tarde")
+                      for slug in self.spots_by_slug]},
+        ]}
         self.html = generate_html.render_html(scored, {"stations": {}}, self.spots_by_slug,
                                               "2026-10-20 06:00", 7)
 
@@ -204,7 +265,7 @@ class PanelTest(unittest.TestCase):
         for spot in self.spots_by_slug.values():
             dep_id = generate_html.department_id(generate_html.department_of(spot))
             self.assertEqual(self.panel(dep_id).count(f'id="spot-{spot["slug"]}"'), 1, spot["slug"])
-        self.assertEqual(self.html.count('class="spot '), len(self.spots_by_slug))
+        self.assertEqual(self.html.count('<article class="spot"'), len(self.spots_by_slug))
 
     def test_a_shared_station_is_drawn_once_and_names_its_spots(self):
         montevideo = self.panel("montevideo")
@@ -238,6 +299,43 @@ class PanelTest(unittest.TestCase):
         self.assertNotIn("lineup", solis)
 
 
+    def test_card_names_its_balneario_and_department(self):
+        card = self.html[self.html.index('id="spot-bikini"'):]
+        card = card[:card.index("</article>")]
+        self.assertIn("<span>Manantiales, Maldonado</span>", card)
+
+    def test_period_switch_offers_today_tomorrow_and_week(self):
+        self.assertEqual(re.findall(r'data-view-btn="(\w+)"', self.html), ["hoy", "manana", "semana"])
+        self.assertIn('<html lang="es" data-view="semana">', self.html)
+        self.assertIn('data-view-btn="semana" aria-pressed="true"', self.html)
+        self.assertIn("Hoy<small>Ma 20</small>", self.html)
+        self.assertIn("Mañana<small>Mi 21</small>", self.html)
+
+    def test_each_period_ranks_and_scores_on_its_own_days(self):
+        rocha = self.panel("rocha")
+        tomorrow = rocha[rocha.index('<ol data-v="manana">'):]
+        tomorrow = tomorrow[:tomorrow.index("</ol>")]
+        today = rocha[rocha.index('<ol data-v="hoy">'):]
+        today = today[:today.index("</ol>")]
+        self.assertIn('<span class="pill rt-good">80</span><span class="name"><span>La Moza', tomorrow)
+        self.assertNotIn(">80<", today)
+        self.assertIn('Mejor mañana: <a href="#spot-la-moza-sta-teresa">', rocha)
+        self.assertIn('data-o-manana="0"', rocha[rocha.index('id="spot-la-moza-sta-teresa"') - 200:
+                                                 rocha.index('id="spot-la-moza-sta-teresa"') + 300])
+        self.assertIn('<span class="tab-score rt-good" data-v="manana">80</span>', self.html)
+        card = rocha[rocha.index('id="spot-la-moza-sta-teresa"'):]
+        card = card[:card.index("</article>")]
+        self.assertIn('data-v="semana" aria-label="Mejor puntaje de la semana: 80 de 100"', card)
+        self.assertIn('data-v="hoy" aria-label="Mejor puntaje de hoy: 60 de 100"', card)
+        self.assertIn("best-manana best-semana", card)
+
+    def test_selected_period_and_department_are_kept(self):
+        self.assertIn("params.set('vista'", self.html)
+        self.assertIn("localStorage.setItem(key, value)", self.html)
+        self.assertIn("'surf-uy:vista'", self.html)
+        self.assertIn("'surf-uy:departamento'", self.html)
+
+
 class SpotsTest(unittest.TestCase):
     def test_lineup_urls_point_at_lineup_spot_pages(self):
         with open(SKILL / "references" / "spots.json") as f:
@@ -246,6 +344,16 @@ class SpotsTest(unittest.TestCase):
         self.assertEqual(len(urls), len(set(urls)))
         for url in urls:
             self.assertRegex(url, r"^https://lineup\.surf/es/spots/uruguay/[a-z0-9/-]+-\d+$")
+
+    def test_every_spot_has_a_balneario_matching_lineup(self):
+        with open(SKILL / "references" / "spots.json") as f:
+            spots = json.load(f)
+        for spot in spots:
+            self.assertTrue(spot.get("balneario"), spot["slug"])
+            if spot.get("lineup_url"):
+                plain = unicodedata.normalize("NFKD", spot["balneario"]).encode("ascii", "ignore")
+                self.assertEqual(plain.decode().lower().replace(" ", "-"),
+                                 spot["lineup_url"].split("/")[-2], spot["slug"])
 
 
 class FormatTest(unittest.TestCase):

@@ -8,11 +8,12 @@ Inputs:
 
 Output (stdout, or --out FILE): a self-contained HTML page with one tab per
 department (Montevideo, Canelones, Maldonado, Rocha). Each tab lists every spot
-of the department, ranked by its best score in the forecast window, and then one
-block per Windguru station the department's spots read: the spot cards (scores,
-best day, per-day scores) and the station's hourly Windguru-style table, drawn
-once. A station read by several spots is labelled as shared and names them all,
-including spots of other departments.
+of the department, ranked by its best slot (mañana or tarde) in the forecast
+window, and then one block per Windguru station the department's spots read: the
+spot cards (balneario, best slot, score per slot and day) and the station's hourly
+Windguru-style table, drawn once, with the scored slots marked. A station read by
+several spots is labelled as shared and names them all, including spots of other
+departments.
 
 Tokens-saving design: this script does NOT echo any data to stdout besides the
 HTML itself. The caller (run_surf_html.sh) only needs to read the file path —
@@ -33,6 +34,8 @@ import sys
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from score_spots import SLOTS, slot_of
+
 
 CARDINALS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
              "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
@@ -46,6 +49,10 @@ WEEKDAYS_FULL_ES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sába
 DEPARTMENTS = ["Montevideo", "Canelones", "Maldonado", "Rocha"]
 
 REGION_DEPARTMENT = {"Costa de Oro": "Canelones"}
+
+SLOT_LABELS = {key: label for key, label, *_ in SLOTS}
+
+VIEW_DEFAULT = "semana"
 
 
 def esc(s: Any) -> str:
@@ -241,8 +248,9 @@ def split_by_department(scored: dict, spots_by_slug: dict) -> dict[str, dict]:
 
 
 def summarize_spots(scored: dict, dates: list[str]) -> dict[str, dict]:
-    """Per slug: its scored row for each date in `dates`, and the best of them
-    (the earliest day wins a tie)."""
+    """Per slug: its scored row for each date in `dates`, and the best of them. A row
+    carries its day's best slot, so the best row is the best slot of the window (the
+    earliest day wins a tie)."""
     wanted = set(dates)
     out: dict[str, dict] = {}
     for day in scored.get("by_day", []):
@@ -288,7 +296,7 @@ CSS = """
   --accent: #0e7490; --accent-soft: #e0f4f8; --accent-text: #0e6680;
   --shadow: 0 1px 2px rgba(15,23,42,.05), 0 4px 16px rgba(15,23,42,.05);
   --good: #047857; --mid: #a16207; --low: #c2410c; --bad: #b91c1c;
-  --good-fg: #047857; --mid-fg: #a16207; --low-fg: #c2410c; --bad-fg: #b91c1c;
+  --good-fg: #047857; --mid-fg: #854d0e; --low-fg: #c2410c; --bad-fg: #b91c1c;
   --hero-1: #062a43; --hero-2: #0b5d7a; --hero-3: #14a3b8;
   --night: rgba(15,23,42,.05);
   --radius: 16px;
@@ -334,6 +342,11 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
 .hero .waves { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 48px;
                display: block; color: var(--bg); }
 
+/* period views */
+html:not([data-view="hoy"]) [data-v="hoy"],
+html:not([data-view="manana"]) [data-v="manana"],
+html:not([data-view="semana"]) [data-v="semana"] { display: none; }
+
 /* tab bar */
 .tabs-bar { position: sticky; top: 0; z-index: 10; padding: 10px 0;
             background: color-mix(in srgb, var(--bg) 82%, transparent);
@@ -350,6 +363,18 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
 @media (prefers-color-scheme: dark) {
   .tabs [role="tab"][aria-selected="true"] { color: #04121f; background: var(--accent); }
 }
+.bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.views { display: flex; gap: 4px; padding: 4px; background: var(--surface); border-radius: 14px;
+         border: 1px solid var(--border); box-shadow: var(--shadow); }
+.views button { appearance: none; border: 0; background: none; font: inherit; color: var(--muted);
+  font-size: 14px; font-weight: 600; padding: 6px 14px; border-radius: 10px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; line-height: 1.2;
+  transition: background .15s, color .15s; }
+.views button small { font-size: 11px; font-weight: 500; color: var(--faint); }
+.views button:hover { color: var(--text); background: var(--surface-2); }
+.views button[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent); }
+.views button[aria-pressed="true"] small { color: var(--accent-text); }
 .tab-score { font-size: 12px; font-weight: 700; color: #fff; background: var(--c, #64748b);
              border-radius: 999px; padding: 1px 8px; min-width: 30px; text-align: center;
              box-shadow: 0 0 0 1.5px rgba(255,255,255,.7); }
@@ -387,13 +412,13 @@ main.wrap { padding-top: 20px; padding-bottom: 40px; }
 .ranking a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px;
              text-decoration: none; color: var(--text); background: var(--surface-2); }
 .ranking a:hover { background: var(--surface-3); }
-.ranking .name { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
-                 white-space: nowrap; }
-.ranking small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.ranking .name { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.ranking .name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ranking .name > .where { color: var(--muted); font-weight: 500; font-size: 12px; }
 
 /* station group */
 .station { background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
-           box-shadow: var(--shadow); margin-bottom: 28px; overflow: hidden; scroll-margin-top: 80px; }
+           box-shadow: var(--shadow); margin-bottom: 28px; overflow: hidden; scroll-margin-top: 140px; }
 .station-head { padding: 18px 20px 14px; display: flex; flex-wrap: wrap; gap: 8px 16px;
                 align-items: start; justify-content: space-between; border-bottom: 1px solid var(--border); }
 .station-head .kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px;
@@ -416,13 +441,19 @@ main.wrap { padding-top: 20px; padding-bottom: 40px; }
 
 /* spot card */
 .spot { background: var(--surface-2); border-radius: var(--radius); border: 1px solid var(--border);
-        padding: 16px 16px 16px 20px; scroll-margin-top: 80px; display: flex; flex-direction: column;
-        box-shadow: inset 4px 0 0 var(--c, var(--border-strong)); transition: box-shadow .2s, border-color .2s; }
+        padding: 16px 16px 16px 20px; scroll-margin-top: 140px; display: flex; flex-direction: column;
+        box-shadow: inset 4px 0 0 var(--edge, var(--border-strong)); transition: box-shadow .2s, border-color .2s; }
+html[data-view="hoy"] .spot { --edge: var(--e-hoy); }
+html[data-view="manana"] .spot { --edge: var(--e-manana); }
+html[data-view="semana"] .spot { --edge: var(--e-semana); }
 .spot:target { border-color: var(--accent);
-               box-shadow: inset 4px 0 0 var(--c, var(--border-strong)),
+               box-shadow: inset 4px 0 0 var(--edge, var(--border-strong)),
                            0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
 .spot-top { display: flex; gap: 12px; align-items: start; justify-content: space-between; }
 .spot h4 { margin: 0; font-size: 18px; font-weight: 750; letter-spacing: -.01em; line-height: 1.25; }
+.spot .place { display: flex; align-items: center; gap: 4px; margin: 3px 0 0; font-size: 14px;
+               font-weight: 650; color: var(--accent-text); }
+.spot .place svg { flex: none; width: 15px; height: 15px; }
 .spot .meta { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 .stars { display: block; margin-top: 2px; color: #f59e0b; letter-spacing: 1px; font-size: 13px; }
 .stars span { color: var(--border-strong); }
@@ -433,6 +464,7 @@ main.wrap { padding-top: 20px; padding-bottom: 40px; }
                letter-spacing: .06em; text-transform: uppercase; margin-top: 3px; }
 .best { margin: 12px 0 8px; font-size: 13px; color: var(--muted); }
 .best strong { color: var(--text); }
+.nw { white-space: nowrap; }
 .cond { margin: 0 0 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cond div { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; }
 .cond dt { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; }
@@ -447,14 +479,26 @@ main.wrap { padding-top: 20px; padding-bottom: 40px; }
 .fit .neg { color: var(--bad-fg); }
 .opt { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
 .opt strong { color: var(--text); font-weight: 600; }
-.days { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column;
-        grid-auto-columns: minmax(0, 1fr); gap: 4px; }
-.days li { text-align: center; font-size: 11px; color: var(--muted); white-space: nowrap; }
-.days b { display: block; margin-top: 3px; padding: 3px 0; border-radius: 7px; font-size: 12px;
-          background: var(--c, var(--surface-3)); color: #fff; }
-.days li.no-score b { background: var(--surface-3); color: var(--muted); }
-.days li.best-day span { color: var(--text); font-weight: 700; }
-.days li.best-day b { box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3.5px var(--c); }
+table.slots { table-layout: fixed; border-collapse: separate; border-spacing: 3px; margin: 0 -3px;
+               width: calc(100% + 6px); }
+table.slots th, table.slots td { padding: 0; text-align: center; font-size: 11px; white-space: nowrap; }
+table.slots thead th { color: var(--muted); font-weight: 600; padding-bottom: 1px; }
+table.slots thead td, table.slots tbody th { width: 52px; }
+table.slots tbody th { text-align: left; color: var(--muted); font-weight: 600; padding-left: 1px; }
+table.slots b { display: block; padding: 3px 0; border-radius: 7px; font-size: 12px;
+                background: var(--c, var(--surface-3)); color: #fff; }
+table.slots td.no-score b { background: var(--surface-3); color: var(--muted); }
+html[data-view="hoy"] table.slots td.best-hoy b,
+html[data-view="manana"] table.slots td.best-manana b,
+html[data-view="semana"] table.slots td.best-semana b { box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3.5px var(--c); }
+html[data-view="hoy"] table.slots th.on-hoy,
+html[data-view="manana"] table.slots th.on-manana { color: var(--text); font-weight: 800; }
+html[data-view="hoy"] table.slots td:not(.on-hoy):not(.no-score) b,
+html[data-view="manana"] table.slots td:not(.on-manana):not(.no-score) b {
+  background: none; color: var(--cf); font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+           clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .flags { margin: 10px 0 0; font-size: 12px; font-weight: 600; color: var(--mid-fg); }
 .notas { margin: 10px 0 0; padding-top: 10px; border-top: 1px dashed var(--border);
          font-size: 12px; color: var(--muted); }
@@ -485,6 +529,12 @@ table.wg .lbl small { color: var(--faint); font-weight: 500; margin-left: 3px; }
 table.wg thead th { font-weight: 700; color: var(--text); background: var(--surface-2); }
 table.wg thead .dayh { background: var(--surface-3); font-size: 12px; text-align: left; padding-left: 8px; }
 table.wg thead th.n { color: var(--muted); background: color-mix(in srgb, var(--surface-2) 70%, var(--surface-3)); }
+table.wg .slot-row td { background: var(--surface-2); }
+table.wg .slot-row .sl { height: 20px; font-size: 11px; font-weight: 700; letter-spacing: .02em;
+                         background: var(--bg-c); color: var(--fg-c); }
+table.wg .sl-manana { --bg-c: #fdf0c8; --fg-c: #713f12; }
+table.wg .sl-tarde { --bg-c: #fde0cc; --fg-c: #7c2d12; }
+table.wg .sl abbr { text-decoration: none; }
 .ar { display: inline-block; width: 15px; height: 15px; vertical-align: middle; background: currentColor;
       -webkit-mask: var(--arrow) center / contain no-repeat; mask: var(--arrow) center / contain no-repeat;
       --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 18.5 21 12 16.5 5.5 21Z'/%3E%3C/svg%3E"); }
@@ -519,6 +569,8 @@ table.wg thead th.n { color: var(--muted); background: color-mix(in srgb, var(--
   .wv-1 { --bg-c: #1a3358; --fg-c: #dbeafe; } .pr-2 { --bg-c: #23262b; --fg-c: #d6d3d1; }
   .pr-3 { --bg-c: #5a3a17; --fg-c: #ffedd5; } .rn-1 { --bg-c: #123049; --fg-c: #e0f2fe; }
   .t-1 { --bg-c: #353a7a; --fg-c: #e0e7ff; } .t-2 { --bg-c: #1e3a66; --fg-c: #dbeafe; }
+  table.wg .sl-manana { --bg-c: #4a3a12; --fg-c: #fde68a; }
+  table.wg .sl-tarde { --bg-c: #4f2814; --fg-c: #fed7aa; }
 }
 
 .empty { background: var(--surface); border: 1px dashed var(--border-strong); border-radius: var(--radius);
@@ -538,6 +590,10 @@ footer .legend .pill { margin-right: 4px; }
   .hero .meta li { padding: 4px 10px; }
   .tabs-bar { padding: 8px 0; }
   .tabs { width: 100%; gap: 2px; }
+  .bar-row { gap: 6px; }
+  .views { width: 100%; padding: 3px; }
+  .views button { flex: 1 1 0; flex-direction: row; justify-content: center; gap: 6px;
+                  font-size: 13px; padding: 5px 4px; }
   .tabs [role="tab"] { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center;
                        font-size: 13px; padding: 7px 2px; gap: 3px; }
   .dep-head h2 { font-size: 26px; }
@@ -565,6 +621,11 @@ LINEUP_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
                '<path d="M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 20c2.5 0 2.5-2 5-2s2.5 2 '
                '5 2 2.5-2 5-2 2.5 2 5 2M12 10V3m0 0L9 6m3-3 3 3"/></svg>')
 
+PIN_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" '
+            'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/>'
+            '<circle cx="12" cy="9.5" r="2.5"/></svg>')
+
 WAVES_SVG = ('<svg class="waves" viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true">'
              '<path fill="currentColor" opacity=".35" d="M0 22c120 14 240 18 360 10S600 6 720 8s240 18 '
              '360 20 240-8 360-14v34H0z"/>'
@@ -584,6 +645,20 @@ def join_names(names: list[str]) -> str:
     if len(names) <= 1:
         return "".join(names)
     return ", ".join(names[:-1]) + " y " + names[-1]
+
+
+def spot_place(spot: dict) -> str:
+    return ", ".join(p for p in (spot.get("balneario"), department_of(spot)) if p)
+
+
+def slot_name(row: dict) -> str:
+    return SLOT_LABELS.get(row.get("slot"), "").lower()
+
+
+def slot_hours(slot: dict | None) -> str:
+    if not slot or not slot.get("from") or not slot.get("to"):
+        return ""
+    return f'{slot["from"]}–{slot["to"]}'
 
 
 def spot_link(spot: dict, with_department: bool = False) -> str:
@@ -618,32 +693,115 @@ def render_fit(row: dict) -> str:
                      f'<dd class="val{neg}">{value}/{top}</dd>')
     if not parts:
         return ""
-    return f'<dl class="fit" aria-label="Puntaje del mejor día por componente">{"".join(parts)}</dl>'
+    return f'<dl class="fit" aria-label="Puntaje de la mejor franja por componente">{"".join(parts)}</dl>'
 
 
-def render_spot(spot: dict, summary: dict | None, dates: list[str], station_mates: list[dict]) -> str:
-    best = (summary or {}).get("best")
+RATING_VAR = {"rt-good": "--good", "rt-mid": "--mid", "rt-low": "--low", "rt-bad": "--bad"}
+
+
+def build_views(dates: list[str], today: str) -> list[dict]:
+    """The periods the page can rank by: today and tomorrow when the forecast has them,
+    and the whole window. `today` falls back to the first forecast day."""
+    views = []
+    if dates:
+        day = today if today in dates else dates[0]
+        i = dates.index(day)
+        views.append({"key": "hoy", "label": "Hoy", "sub": day_short(day), "dates": [day],
+                      "title": "Mejor hoy", "of": "de hoy", "rank": f"hoy, {day_short(day)}"})
+        if i + 1 < len(dates):
+            nxt = dates[i + 1]
+            views.append({"key": "manana", "label": "Mañana", "sub": day_short(nxt), "dates": [nxt],
+                          "title": "Mejor mañana", "of": "de mañana",
+                          "rank": f"mañana, {day_short(nxt)}"})
+    views.append({"key": VIEW_DEFAULT, "label": "Semana", "sub": f"{len(dates)} días", "dates": dates,
+                  "title": "Mejor de la semana", "of": "de la semana",
+                  "rank": f"próximos {len(dates)} días"})
+    return views
+
+
+def render_slot_grid(summaries: dict, views: list[dict], dates: list[str]) -> str:
+    week = summaries[VIEW_DEFAULT]
+    marks: dict[tuple, list[str]] = {}
+    for view in views:
+        summ = summaries.get(view["key"])
+        if summ and summ.get("best"):
+            marks.setdefault((summ["best_day"], summ["best"].get("slot")), []).append(view["key"])
+    day_view = {v["dates"][0]: v["key"] for v in views if v["key"] != VIEW_DEFAULT}
+
+    def on(date: str) -> str:
+        return f"on-{day_view[date]}" if date in day_view else ""
+
+    head = "".join(
+        f'<th scope="col" class="{on(d)}" title="{esc(day_long(d))}">{day_short(d)}</th>'
+        if on(d) else f'<th scope="col" title="{esc(day_long(d))}">{day_short(d)}</th>'
+        for d in dates)
+    rows = []
+    for key, label, *_ in SLOTS:
+        cells = []
+        for date in dates:
+            slot = ((week["days"].get(date) or {}).get("slots") or {}).get(key)
+            when = f"{day_long(date)}, {label.lower()}"
+            if slot is None:
+                cls = " ".join(c for c in ("no-score", on(date)) if c)
+                cells.append(f'<td class="{cls}" title="{esc(when)}: sin puntaje"><b>–</b></td>')
+                continue
+            score = slot.get("score") or 0
+            cls = " ".join([rating_class(score), on(date)]
+                           + [f"best-{v}" for v in marks.get((date, key), [])]).split()
+            cells.append(f'<td class="{" ".join(cls)}" title="{esc(when)} ({esc(slot_hours(slot))}): '
+                         f'{score}"><b>{score}</b></td>')
+        rows.append(f'<tr><th scope="row">{label}</th>{"".join(cells)}</tr>')
+    return (f'<table class="slots"><caption class="sr-only">Puntaje por franja y día</caption>'
+            f'<thead><tr><td></td>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table>')
+
+
+def render_score_box(summary: dict | None, view: dict) -> str:
     score = best_score(summary)
-    rcls = rating_class(score)
+    if score is None:
+        return (f'<div class="score" data-v="{view["key"]}"><b>–</b><small>sin datos</small></div>')
+    return (f'<div class="score {rating_class(score)}" data-v="{view["key"]}" '
+            f'aria-label="Mejor puntaje {view["of"]}: {score} de 100">'
+            f'<b>{score}</b><small>puntaje</small></div>')
+
+
+def render_spot_best(summary: dict | None, view: dict) -> str:
+    best = (summary or {}).get("best")
+    if not best:
+        return f'<div data-v="{view["key"]}"><p class="best">Sin puntaje {view["of"]}.</p></div>'
+    hours = slot_hours((best.get("slots") or {}).get(best.get("slot")))
+    parts = [
+        f'<p class="best">Mejor momento: <strong>{day_long(summary["best_day"])}, '
+        f'{slot_name(best)}</strong>'
+        f'{f" <span class=nw>({hours})</span>" if hours else ""}</p>',
+        '<dl class="cond">'
+        f'<div><dt>Viento</dt><dd>{esc(best.get("wind") or "–")}</dd></div>'
+        f'<div><dt>Ola</dt><dd>{esc(best.get("swell") or "–")}</dd></div>'
+        '</dl>',
+        render_fit(best),
+    ]
+    flags = " ".join(best.get("flags") or [])
+    if flags:
+        parts.append(f'<p class="flags">{esc(flags)}</p>')
+    return f'<div data-v="{view["key"]}">{"".join(parts)}</div>'
+
+
+def render_spot(spot: dict, summaries: dict, views: list[dict], dates: list[str],
+                station_mates: list[dict], order: dict[str, int]) -> str:
     meta = [esc(spot.get("tipo_ola") or "")]
     if (spot.get("region") or "") != department_of(spot):
         meta.insert(0, esc(spot.get("region")))
     meta_html = " · ".join(m for m in meta if m)
     stars = render_stars(spot.get("valoracion"))
 
-    score_html = (f'<div class="score" aria-label="Mejor puntaje de la semana: {score} de 100">'
-                  f'<b>{score}</b><small>puntaje</small></div>' if score is not None else
-                  '<div class="score"><b>–</b><small>sin datos</small></div>')
+    edges = []
+    for view in views:
+        var = RATING_VAR.get(rating_class(best_score(summaries.get(view["key"]))))
+        if var:
+            edges.append(f'--e-{view["key"]}:var({var})')
+    style = f' style="{";".join(edges)}"' if edges else ""
+    orders = "".join(f' data-o-{k}="{v}"' for k, v in order.items())
 
-    body = []
-    if best:
-        body.append(f'<p class="best">Mejor día: <strong>{day_long(summary["best_day"])}</strong></p>')
-        body.append(
-            '<dl class="cond">'
-            f'<div><dt>Viento</dt><dd>{esc(best.get("wind") or "–")}</dd></div>'
-            f'<div><dt>Ola</dt><dd>{esc(best.get("swell") or "–")}</dd></div>'
-            '</dl>')
-        body.append(render_fit(best))
+    body = [render_spot_best(summaries.get(v["key"]), v) for v in views]
     opt = []
     if spot.get("viento_optimo"):
         opt.append(f'viento <strong>{esc(", ".join(spot["viento_optimo"]))}</strong>')
@@ -651,22 +809,9 @@ def render_spot(spot: dict, summary: dict | None, dates: list[str], station_mate
         opt.append(f'swell <strong>{esc(", ".join(spot["swell_optimo"]))}</strong>')
     if opt:
         body.append(f'<p class="opt">Ideal: {" · ".join(opt)}</p>')
-    if summary and summary.get("days"):
-        items = []
-        for date in dates:
-            row = summary["days"].get(date)
-            if row is None:
-                items.append(f'<li class="no-score" title="{esc(day_long(date))}: sin puntaje">'
-                             f'<span>{day_short(date)}</span><b>–</b></li>')
-                continue
-            s = row.get("score") or 0
-            cls = rating_class(s) + (" best-day" if date == summary["best_day"] else "")
-            items.append(f'<li class="{cls.strip()}" title="{esc(day_long(date))}: {s}">'
-                         f'<span>{day_short(date)}</span><b>{s}</b></li>')
-        body.append(f'<ol class="days" aria-label="Puntaje por día">{"".join(items)}</ol>')
-    flags = " ".join((best or {}).get("flags") or [])
-    if flags:
-        body.append(f'<p class="flags">{esc(flags)}</p>')
+    week = summaries.get(VIEW_DEFAULT)
+    if week and week.get("days"):
+        body.append(render_slot_grid(summaries, views, dates))
     if station_mates:
         mates = [spot_link(m, department_of(m) != department_of(spot)) for m in station_mates]
         body.append(f'<p class="shares">Comparte pronóstico con {join_names(mates)}</p>')
@@ -679,9 +824,11 @@ def render_spot(spot: dict, summary: dict | None, dates: list[str], station_mate
                     f'<span aria-hidden="true"> ↗</span></a></p>')
 
     return (
-        f'<article class="spot {rcls}" id="{esc(spot_anchor(spot))}">'
+        f'<article class="spot" id="{esc(spot_anchor(spot))}"{style}{orders}>'
         f'<div class="spot-top"><div><h4>{esc(spot_name(spot))}</h4>'
-        f'<p class="meta">{meta_html}</p>{stars}</div>{score_html}</div>'
+        f'<p class="place">{PIN_ICON}<span>{esc(spot_place(spot))}</span></p>'
+        f'<p class="meta">{meta_html}</p>{stars}</div>'
+        f'{"".join(render_score_box(summaries.get(v["key"]), v) for v in views)}</div>'
         f'{"".join(body)}'
         f'</article>'
     )
@@ -707,6 +854,22 @@ def render_chart(station: dict, max_days: int) -> str:
     hour_cells = "".join(f'<th scope="col" class="n">{esc(h["local"][:2])}</th>' if night[i] else
                          f'<th scope="col">{esc(h["local"][:2])}</th>'
                          for i, (_, h) in enumerate(hours))
+    slots = [slot_of(h.get("local", ""), station.get("sunrise"), station.get("sunset"))
+             for _, h in hours]
+    runs: list[list] = []
+    for i, key in enumerate(slots):
+        if runs and runs[-1][0] == key and not first[i]:
+            runs[-1][1] += 1
+        else:
+            runs.append([key, 1])
+    slot_cells = []
+    for key, span in runs:
+        if key is None:
+            slot_cells.append(f'<td colspan="{span}"></td>')
+            continue
+        label = SLOT_LABELS[key]
+        text = label if span >= 3 else f'<abbr title="{label}">{label[0]}</abbr>'
+        slot_cells.append(f'<th scope="colgroup" colspan="{span}" class="sl sl-{key}">{text}</th>')
 
     def row(label: str, unit: str, fn) -> str:
         cells = []
@@ -737,13 +900,15 @@ def render_chart(station: dict, max_days: int) -> str:
         f'aria-label="Tabla horaria de {esc(station.get("spotname") or "la estación")}">'
         f'<table class="wg"><colgroup>{"".join(cols)}</colgroup>'
         f'<thead><tr><th class="lbl" scope="col">Día</th>{day_cells}</tr>'
-        f'<tr><th class="lbl" scope="col">Hora</th>{hour_cells}</tr></thead>'
+        f'<tr><th class="lbl" scope="col">Hora</th>{hour_cells}</tr>'
+        f'<tr class="slot-row"><th class="lbl" scope="row">Franja</th>{"".join(slot_cells)}</tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table></div>'
     )
 
 
 def render_station(department: str, group: dict, normalized: dict, summaries: dict,
-                   dates: list[str], users: list[dict], days_count: int) -> str:
+                   views: list[dict], dates: list[str], users: list[dict], days_count: int,
+                   order: dict[str, dict]) -> str:
     sid = group["station_id"]
     spots = group["spots"]
     station = normalized.get("stations", {}).get(sid) or {}
@@ -771,8 +936,8 @@ def render_station(department: str, group: dict, normalized: dict, summaries: di
                   'el puntaje solo usa el viento.</p>')
 
     cards = "".join(
-        render_spot(s, summaries.get(s.get("slug")), dates,
-                    [m for m in spots + elsewhere if m is not s])
+        render_spot(s, {k: summ.get(s.get("slug")) for k, summ in summaries.items()}, views, dates,
+                    [m for m in spots + elsewhere if m is not s], order["spots"][s["slug"]])
         for s in spots)
 
     here = [spot_link(s) for s in spots]
@@ -786,24 +951,49 @@ def render_station(department: str, group: dict, normalized: dict, summaries: di
 
     chart = (render_chart(station, days_count) if station.get("days") else
              f'<p class="empty">Sin datos horarios para la estación {esc(sid)}.</p>')
+    orders = "".join(f' data-o-{k}="{v}"' for k, v in order["stations"][sid].items())
 
     return (
-        f'<section class="station" id="{anchor}" aria-labelledby="{anchor}-h">'
+        f'<section class="station" id="{anchor}" aria-labelledby="{anchor}-h"{orders}>'
         f'<header class="station-head"><div>'
         f'<p class="kicker">{kicker}</p>'
         f'<h3 id="{anchor}-h">{esc(name)}</h3>'
         f'<p class="src">{src}</p>{notice}</div>'
         f'<a class="wg-link" href="{esc(wg_url)}" target="_blank" rel="noopener">'
         f'Ver en Windguru<span aria-hidden="true"> ↗</span></a></header>'
-        f'<div class="spots">{cards}</div>'
+        f'<div class="spots" data-reorder>{cards}</div>'
         f'<figure class="chart"><figcaption>{caption}</figcaption>{chart}</figure>'
         f'</section>'
     )
 
 
+def rank_spots(spots: list[dict], summaries: dict) -> list[dict]:
+    """Best score first; spots without a score last; ties keep spots.json order."""
+    def key(spot: dict) -> int:
+        score = best_score(summaries.get(spot.get("slug")))
+        return -(score if score is not None else -10**9)
+    return sorted(spots, key=key)
+
+
+def view_orders(spots: list[dict], summaries: dict, views: list[dict]) -> dict[str, dict]:
+    """Per view, the position of each station block and of each spot inside its block."""
+    stations: dict[str, dict] = {}
+    by_spot: dict[str, dict] = {}
+    for view in views:
+        key = view["key"]
+        placed = 0
+        for i, spot in enumerate(rank_spots(spots, summaries[key])):
+            by_spot.setdefault(spot["slug"], {})[key] = i
+            station = stations.setdefault(station_of(spot), {})
+            if key not in station:
+                station[key] = placed
+                placed += 1
+    return {"stations": stations, "spots": by_spot}
+
+
 def render_department_panel(department: str, spots: list[dict], summaries: dict,
-                            normalized: dict, dates: list[str], users_by_station: dict,
-                            days_count: int, selected: bool) -> str:
+                            normalized: dict, views: list[dict], dates: list[str],
+                            users_by_station: dict, days_count: int, selected: bool) -> str:
     dep_id = department_id(department)
     hidden = "" if selected else " hidden"
     head_open = (f'<div class="tabpanel" role="tabpanel" id="panel-{dep_id}" '
@@ -812,7 +1002,8 @@ def render_department_panel(department: str, spots: list[dict], summaries: dict,
         return (f'{head_open}<div class="dep-head"><div><h2>{esc(department)}</h2></div></div>'
                 f'<p class="empty">No hay playas de {esc(department)} en spots.json.</p></div>')
 
-    groups = group_by_station(spots, summaries)
+    week = summaries[VIEW_DEFAULT]
+    groups = group_by_station(spots, week)
     shared = sum(1 for g in groups if len(users_by_station.get(g["station_id"], [])) > 1)
     n_spots = len(spots)
     sub = (f'{n_spots} playa{"s" if n_spots != 1 else ""} · '
@@ -820,55 +1011,110 @@ def render_department_panel(department: str, spots: list[dict], summaries: dict,
     if shared:
         sub += f' · {shared} compartida{"s" if shared != 1 else ""}'
 
-    ranked = [s for g in groups for s in g["spots"]]
-    ranked.sort(key=lambda s: -(best_score(summaries.get(s.get("slug"))) or -10**9))
-    top = ranked[0]
-    top_summary = summaries.get(top.get("slug"))
-    best_html = ""
-    if best_score(top_summary) is not None:
-        best_html = (f'<p class="dep-best">Mejor de la semana: {spot_link(top)} · '
-                     f'{best_score(top_summary)} puntos el {day_long(top_summary["best_day"]).lower()}</p>')
+    bests, lists, headings = [], [], []
+    for view in views:
+        key = view["key"]
+        summ_by_slug = summaries[key]
+        ranked = rank_spots(spots, summ_by_slug)
+        top_summary = summ_by_slug.get(ranked[0].get("slug"))
+        if best_score(top_summary) is not None:
+            when = (f'el {day_long(top_summary["best_day"]).lower()} '
+                    if len(view["dates"]) > 1 else "")
+            bests.append(f'<p class="dep-best" data-v="{key}">{view["title"]}: {spot_link(ranked[0])} · '
+                         f'{best_score(top_summary)} puntos {when}a la {slot_name(top_summary["best"])}</p>')
+        items = []
+        for s in ranked:
+            summ = summ_by_slug.get(s.get("slug"))
+            score = best_score(summ)
+            pill = (f'<span class="pill {rating_class(score)}">{score}</span>' if score is not None
+                    else '<span class="pill none">–</span>')
+            detail = [esc(s.get("balneario") or "")]
+            if score is not None:
+                day = f'{day_short(summ["best_day"])} ' if len(view["dates"]) > 1 else ""
+                detail.append(f'{day}{slot_name(summ["best"])}')
+            items.append(f'<li><a href="#{esc(spot_anchor(s))}">{pill}'
+                         f'<span class="name"><span>{esc(spot_name(s))}</span>'
+                         f'<span class="where">{" · ".join(x for x in detail if x)}</span></span></a></li>')
+        lists.append(f'<ol data-v="{key}">{"".join(items)}</ol>')
+        headings.append(f'<span data-v="{key}">{view["rank"]}</span>')
 
-    items = []
-    for s in ranked:
-        summ = summaries.get(s.get("slug"))
-        score = best_score(summ)
-        pill = (f'<span class="pill {rating_class(score)}">{score}</span>' if score is not None
-                else '<span class="pill none">–</span>')
-        when = f'<small>{day_short(summ["best_day"])}</small>' if score is not None else ""
-        items.append(f'<li><a href="#{esc(spot_anchor(s))}">{pill}'
-                     f'<span class="name">{esc(spot_name(s))}</span>{when}</a></li>')
-
-    stations = "".join(render_station(department, g, normalized, summaries, dates,
-                                      users_by_station.get(g["station_id"], []), days_count)
+    order = view_orders(spots, summaries, views)
+    stations = "".join(render_station(department, g, normalized, summaries, views, dates,
+                                      users_by_station.get(g["station_id"], []), days_count, order)
                        for g in groups)
     return (
         f'{head_open}'
         f'<div class="dep-head"><div><h2>{esc(department)}</h2><p class="sub">{sub}</p></div>'
-        f'{best_html}</div>'
+        f'{"".join(bests)}</div>'
         f'<nav class="ranking" aria-labelledby="rank-{dep_id}">'
-        f'<h3 id="rank-{dep_id}">Playas por puntaje, próximos {len(dates)} días</h3>'
-        f'<ol>{"".join(items)}</ol></nav>'
-        f'{stations}'
+        f'<h3 id="rank-{dep_id}">Playas por su mejor franja, {"".join(headings)}</h3>'
+        f'{"".join(lists)}</nav>'
+        f'<div class="stations" data-reorder>{stations}</div>'
         f'</div>'
     )
 
 
-def render_tab(department: str, best: int | None, selected: bool) -> str:
+def render_tab(department: str, bests: dict[str, int | None], selected: bool) -> str:
     dep_id = department_id(department)
-    badge = (f'<span class="tab-score {rating_class(best)}">{best}</span>'
-             if best is not None else "")
+    badges = "".join(f'<span class="tab-score {rating_class(best)}" data-v="{key}">{best}</span>'
+                     for key, best in bests.items() if best is not None)
     return (
         f'<button type="button" role="tab" id="tab-{dep_id}" aria-controls="panel-{dep_id}" '
         f'aria-selected="{"true" if selected else "false"}" tabindex="{0 if selected else -1}">'
-        f'{esc(department)}{badge}</button>'
+        f'{esc(department)}{badges}</button>'
     )
 
 
+def render_view_switch(views: list[dict]) -> str:
+    buttons = "".join(
+        f'<button type="button" data-view-btn="{v["key"]}" '
+        f'aria-pressed="{"true" if v["key"] == VIEW_DEFAULT else "false"}">'
+        f'{v["label"]}<small>{v["sub"]}</small></button>' for v in views)
+    return f'<div class="views" role="group" aria-label="Mejor puntaje de">{buttons}</div>'
+
+
+STORE_VIEW = "surf-uy:vista"
+STORE_DEPARTMENT = "surf-uy:departamento"
+
+HEAD_JS = """
+try {
+  var v = new URLSearchParams(location.search).get('vista') || localStorage.getItem('%(view)s');
+  if (%(views)s.indexOf(v) >= 0) document.documentElement.setAttribute('data-view', v);
+} catch (e) {}
+"""
+
 TABS_JS = """
 (function () {
+  var root = document.documentElement;
   var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var viewBtns = Array.prototype.slice.call(document.querySelectorAll('[data-view-btn]'));
+  var views = viewBtns.map(function (b) { return b.getAttribute('data-view-btn'); });
   var bar = document.querySelector('.tabs-bar');
+  function store(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
+  function stored(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+  function writeUrl(hash) {
+    var params = new URLSearchParams(location.search);
+    params.set('vista', root.getAttribute('data-view'));
+    var url = location.pathname + '?' + params.toString() + (hash === undefined ? location.hash : hash);
+    try { history.replaceState(null, '', url); } catch (e) {}
+  }
+  function reorder(view) {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-reorder]'), function (box) {
+      Array.prototype.slice.call(box.children).sort(function (a, b) {
+        return a.getAttribute('data-o-' + view) - b.getAttribute('data-o-' + view);
+      }).forEach(function (child) { box.appendChild(child); });
+    });
+  }
+  function setView(view, save) {
+    if (views.indexOf(view) < 0) view = '%(default)s';
+    root.setAttribute('data-view', view);
+    viewBtns.forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-view-btn') === view ? 'true' : 'false');
+    });
+    reorder(view);
+    if (save) store('%(view_key)s', view);
+    writeUrl();
+  }
   function select(tab, focus, keepHash) {
     tabs.forEach(function (t) {
       var on = t === tab;
@@ -879,7 +1125,8 @@ TABS_JS = """
     if (focus) tab.focus();
     var top = document.querySelector('.hero').offsetHeight;
     if (window.scrollY > top) window.scrollTo(0, top);
-    if (!keepHash) history.replaceState(null, '', '#' + tab.id.slice(4));
+    store('%(dep_key)s', tab.id.slice(4));
+    if (!keepHash) writeUrl('#' + tab.id.slice(4));
   }
   tabs.forEach(function (tab, i) {
     tab.addEventListener('click', function () { select(tab, false); });
@@ -887,26 +1134,37 @@ TABS_JS = """
       var next = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1}[e.key];
       if (next === undefined) return;
       e.preventDefault();
-      select(tabs[(next + tabs.length) % tabs.length], true);
+      select(tabs[(next + tabs.length) %% tabs.length], true);
     });
+  });
+  viewBtns.forEach(function (b) {
+    b.addEventListener('click', function () { setView(b.getAttribute('data-view-btn'), true); });
   });
   function fromHash() {
     var id = decodeURIComponent(location.hash.slice(1));
-    if (!id) return;
+    if (!id) return false;
     var tab = document.getElementById('tab-' + id);
-    if (tabs.indexOf(tab) >= 0) { select(tab, false); return; }
+    if (tabs.indexOf(tab) >= 0) { select(tab, false); return true; }
     var target = document.getElementById(id);
     var panel = target && target.closest('[role="tabpanel"]');
-    if (!panel) return;
-    if (panel.hidden) select(document.getElementById(panel.getAttribute('aria-labelledby')), false, true);
+    if (!panel) return false;
+    var owner = document.getElementById(panel.getAttribute('aria-labelledby'));
+    if (panel.hidden) select(owner, false, true);
+    else store('%(dep_key)s', owner.id.slice(4));
     target.scrollIntoView();
+    return true;
   }
   window.addEventListener('hashchange', fromHash);
   window.addEventListener('scroll', function () {
     bar.style.borderBottomColor = window.scrollY > document.querySelector('.hero').offsetHeight
       ? 'var(--border)' : 'transparent';
   }, {passive: true});
-  fromHash();
+  var urlView = new URLSearchParams(location.search).get('vista');
+  setView(views.indexOf(urlView) >= 0 ? urlView : stored('%(view_key)s'), views.indexOf(urlView) >= 0);
+  if (!fromHash()) {
+    var saved = document.getElementById('tab-' + stored('%(dep_key)s'));
+    select(tabs.indexOf(saved) >= 0 ? saved : tabs[0], false);
+  }
 })();
 """
 
@@ -920,6 +1178,7 @@ def render_html(scored: dict, normalized: dict, spots_by_slug: dict,
 
     by_department = split_by_department(scored, spots_by_slug)
     dates = sorted({d["date"] for d in scored.get("by_day", []) if d.get("date")})[:days_count]
+    views = build_views(dates, generated_at[:10])
     users_by_station: dict[str, list[dict]] = {}
     for spot in spots_by_slug.values():
         users_by_station.setdefault(station_of(spot), []).append(spot)
@@ -927,21 +1186,27 @@ def render_html(scored: dict, normalized: dict, spots_by_slug: dict,
     tabs, panels = [], []
     for i, dep in enumerate(DEPARTMENTS):
         spots = [s for s in spots_by_slug.values() if department_of(s) == dep]
-        summaries = summarize_spots(by_department[dep], dates)
-        best = max((v for v in (best_score(summaries.get(s["slug"])) for s in spots)
-                    if v is not None), default=None)
-        tabs.append(render_tab(dep, best, i == 0))
-        panels.append(render_department_panel(dep, spots, summaries, normalized, dates,
+        summaries = {v["key"]: summarize_spots(by_department[dep], v["dates"]) for v in views}
+        bests = {key: max((v for v in (best_score(summ.get(s["slug"])) for s in spots)
+                           if v is not None), default=None)
+                 for key, summ in summaries.items()}
+        tabs.append(render_tab(dep, bests, i == 0))
+        panels.append(render_department_panel(dep, spots, summaries, normalized, views, dates,
                                               users_by_station, days_count, i == 0))
 
+    keys = json.dumps([v["key"] for v in views])
+    head_js = HEAD_JS % {"view": STORE_VIEW, "views": keys}
+    tabs_js = TABS_JS % {"default": VIEW_DEFAULT, "view_key": STORE_VIEW, "dep_key": STORE_DEPARTMENT}
+
     return f"""<!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-view="{VIEW_DEFAULT}">
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <meta name="color-scheme" content="light dark"/>
 <meta name="description" content="Pronóstico de surf para las playas de Uruguay, por departamento, con datos de Windguru."/>
 <title>Surf Uruguay · Pronóstico</title>
+<script>{head_js}</script>
 <style>{CSS}</style>
 </head>
 <body>
@@ -960,7 +1225,7 @@ def render_html(scored: dict, normalized: dict, spots_by_slug: dict,
   {WAVES_SVG}
 </header>
 <div class="tabs-bar">
-  <div class="wrap"><div class="tabs" role="tablist" aria-label="Departamentos">{"".join(tabs)}</div></div>
+  <div class="wrap bar-row"><div class="tabs" role="tablist" aria-label="Departamentos">{"".join(tabs)}</div>{render_view_switch(views)}</div>
 </div>
 <main class="wrap">
   {"".join(panels)}
@@ -968,14 +1233,15 @@ def render_html(scored: dict, normalized: dict, spots_by_slug: dict,
 <footer>
   <div class="wrap">
     <p>Datos: <a href="https://www.windguru.cz" target="_blank" rel="noopener">windguru.cz</a> ·
-       Puntaje propio: viento (40), dirección de swell (30), tamaño de ola (30)</p>
+       Puntaje propio por franja, con luz de día: mañana 6–12 h y tarde 12–21 h.
+       Viento (40), dirección de swell (30), tamaño de ola (30).</p>
     <p class="legend"><span><span class="pill rt-good">70+</span>bueno</span>
        <span><span class="pill rt-mid">50–69</span>moderado</span>
        <span><span class="pill rt-low">30–49</span>flojo</span>
        <span><span class="pill rt-bad">&lt;30</span>no recomendado</span></p>
   </div>
 </footer>
-<script>{TABS_JS}</script>
+<script>{tabs_js}</script>
 </body>
 </html>"""
 

@@ -20,10 +20,12 @@
 #      page downloads: the wind model plus the wave model Windguru pairs with it
 #      (cached 90 min per station, one page at a time).
 #   3. parse_windguru.py: pairs wind model and wave model hours, UY local time.
-#   4. score_spots.py: scores every spot against its own station.
+#   4. score_spots.py: scores every spot against its own station, per day and
+#      slot (mañana 06-12, tarde 12-21, daylight only).
 #   5. generate_html.py: one tab per department (Montevideo, Canelones, Maldonado,
 #      Rocha) with every spot of the department and, per Windguru station, its
-#      Windguru-style hourly table drawn once and the spots that share it.
+#      Windguru-style hourly table drawn once and the spots that share it; a
+#      Hoy / Mañana / Semana switch picks the period the scores rank by.
 #
 # If Windguru cannot be read for any station, the run stops with exit status 1
 # and stderr names each failed station and the cause. No report is written.
@@ -50,7 +52,7 @@ while [[ $# -gt 0 ]]; do
     --no-cache) NO_CACHE="--no-cache"; shift ;;
     --wind-model) WIND_MODEL="$2"; shift 2 ;;
     -h|--help)
-      sed -n '2,29p' "$0"
+      sed -n '2,31p' "$0"
       exit 0
       ;;
     *) echo "Unknown arg: $1" >&2; exit 2 ;;
@@ -85,7 +87,7 @@ PY="$(bash "$SCRIPT_DIR/setup.sh" --print-python)"
 python3 "$SCRIPT_DIR/parse_windguru.py" "$WORK/raw.json" > "$WORK/normalized.json"
 
 # ---- score ----
-python3 "$SCRIPT_DIR/score_spots.py" "$WORK/normalized.json" "$SPOTS_JSON" --top 40 \
+python3 "$SCRIPT_DIR/score_spots.py" "$WORK/normalized.json" "$SPOTS_JSON" --top 0 \
   > "$WORK/scored.json"
 
 # ---- render HTML ----

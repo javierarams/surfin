@@ -23,6 +23,7 @@ Output (stdout): JSON of the form
           "lat": -34.8, "lon": -55.87,
           "model_name": "GFS 13 km", "wave_model_name": "GFS-Wave 25 km",   # null: no waves
           "initdate_utc": "2026-10-19 06:00:00", "wave_initdate_utc": "2026-10-19 06:00:00",
+          "sunrise": "06:05", "sunset": "19:22",          # local time (--tz)
           "days": [
             {
               "date": "2026-10-19",
@@ -101,6 +102,20 @@ def safe(arr: list[Any] | None, i: int) -> Any:
     if arr is None or i >= len(arr):
         return None
     return arr[i]
+
+
+def to_local_clock(hhmm: Any, station_tz: Any, tz: ZoneInfo, on: dt.datetime) -> str | None:
+    """Windguru gives sunrise/sunset as "HH:MM" in the station's own tz, which is not always
+    the country's (some Uruguay stations use Etc/GMT)."""
+    if not isinstance(hhmm, str):
+        return None
+    try:
+        src = ZoneInfo(station_tz) if station_tz else tz
+        clock = dt.datetime.strptime(hhmm, "%H:%M").time()
+    except (ValueError, KeyError):
+        return None
+    when = dt.datetime.combine(on.astimezone(src).date(), clock, tzinfo=src)
+    return when.astimezone(tz).strftime("%H:%M")
 
 
 def model_fcst(station: dict, id_model: str) -> tuple[dict, dict]:
@@ -222,8 +237,8 @@ def normalize_station(spot_id: str, station: dict, tz_name: str) -> dict:
         "wave_model_name": wave.get("model_name") or (wave_raw.get("wgmodel") or {}).get("model_name"),
         "initdate_utc": wind_init.strftime("%Y-%m-%d %H:%M:%S"),
         "wave_initdate_utc": wave_init.strftime("%Y-%m-%d %H:%M:%S") if wave_init else None,
-        "sunrise": wind_raw.get("sunrise"),
-        "sunset": wind_raw.get("sunset"),
+        "sunrise": to_local_clock(wind_raw.get("sunrise"), station.get("tz"), tz, wind_init),
+        "sunset": to_local_clock(wind_raw.get("sunset"), station.get("tz"), tz, wind_init),
         "days": days_out,
     }
 

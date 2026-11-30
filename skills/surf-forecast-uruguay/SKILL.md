@@ -37,10 +37,10 @@ That single script does everything end-to-end:
 1. `scripts/setup.sh` makes sure a virtualenv with the pinned Playwright exists in `~/.cache/surf-forecast-uruguay/venv` (first run only: needs network, Python 3.10+, and Google Chrome or a one-time Chromium download).
 2. `scripts/fetch_windguru.py` reads every station in `references/spots.json` (each `windguru_id` and `zona_station`), one page at a time, 2 s apart, ads and trackers blocked. Each station is cached 90 min in `~/.cache/surf-forecast-uruguay/windguru/`, so a repeated run takes seconds; a cold run takes about 2 minutes.
 3. Pairs the wind model hours (GFS 13 km) with the wave model Windguru shows next to it (GFS-Wave), in UY local time (UTC-3).
-4. Scores every spot against **its own station** (never a substitute).
-5. Builds a self-contained HTML page with **one tab per department**: Montevideo, Canelones (the `Costa de Oro` region in `spots.json`), Maldonado, Rocha. Each tab shows its department's best score in the tab label and holds **every spot of the department**:
-   - **Ranking:** all the department's spots by their best score in the next 7 days, each linking to its card.
-   - **One block per Windguru station:** the cards of the spots scored against it (best score and day, wind/swell fit per component, score per day, notes, link to the spot's page on Lineup when `lineup_url` is set) and the station's **Windguru-style hourly table**, drawn once (rows: wind/gusts/dir, ola/period/dir, temp, nubosidad, precip; columns: each hour for the next 7 days). A station read by several spots is marked "Compartida por N playas" and its table names every spot that uses it, including spots in another department. Cells are rounded like windguru.cz, so they can be compared with the site's "GFS 13 km" table one to one.
+4. Scores every spot against **its own station** (never a substitute), for every day **per slot**: mañana 06-12 and tarde 12-21, both cut to daylight (see "Scoring rules").
+5. Builds a self-contained HTML page with **one tab per department**: Montevideo, Canelones (the `Costa de Oro` region in `spots.json`), Maldonado, Rocha. A period switch ranks everything by the best slot of **Hoy**, **Mañana** or the whole **Semana** (default); the chosen period goes in the link (`?vista=hoy|manana|semana`) and the department in the hash (`#rocha`), and both are remembered in `localStorage`. Each tab shows its department's best score for the period in the tab label and holds **every spot of the department**:
+   - **Ranking:** all the department's spots by their best slot in the period, with their balneario, each linking to its card.
+   - **One block per Windguru station:** the cards of the spots scored against it (balneario and department, best slot with its wind/swell and fit per component, a mañana/tarde score for each day, notes, link to the spot's page on Lineup when `lineup_url` is set) and the station's **Windguru-style hourly table**, drawn once (rows: wind/gusts/dir, ola/period/dir, temp, nubosidad, precip; columns: each hour for the next 7 days, with the scored slots marked). A station read by several spots is marked "Compartida por N playas" and its table names every spot that uses it, including spots in another department. Cells are rounded like windguru.cz, so they can be compared with the site's "GFS 13 km" table one to one.
 
 The script prints **only the absolute path** on stdout; don't echo the HTML into your reply. **Hand the user the file path with a `computer://` link** (see "Output format" below).
 
@@ -150,7 +150,12 @@ Every spot is scored against its `windguru_id`. "Windguru spot" is the name the 
 
 ## Scoring rules (encoded in `scripts/score_spots.py`)
 
-For each spot in `references/spots.json` × each forecast day:
+For each spot in `references/spots.json` × each forecast day × each slot:
+
+### Slots
+- **Mañana** 06:00-12:00 and **Tarde** 12:00-21:00, local time, each cut to the station's daylight (sunrise to sunset, converted from the station's Windguru time zone). Night hours are not scored.
+- Every daylight hour of the slot is scored with the rules below; the slot takes the mean of each component over its hours. An hour without wave data counts for the wind only.
+- The day's row in `scored.json` carries its best slot's numbers (`slot`, `score`, `components`, `wind`, `swell`) and every slot under `slots`, each with its `from`/`to` window.
 
 ### Wind match (40 pts)
 - Forecast direction matches one of `viento_optimo` → +40
@@ -167,7 +172,7 @@ For each spot in `references/spots.json` × each forecast day:
 - height > 1.5 m AND period > 12 s → +30 + flag "🔥 potente"
 
 ### Threshold
-"Surfable" requires `score ≥ 50 AND swell_height > 0.3 m`.
+"Surfable" requires a slot `score ≥ 50 AND` the slot's max `swell_height > 0.3 m`.
 
 ### Cardinal conversion
 | Degrees | Cardinal |
@@ -202,7 +207,7 @@ If the user explicitly asks for a chat-only / no-file answer (e.g. "decime corti
 🌊 Forecast - próximos X días
 
 📅 [Día, fecha]
-✅ [Spot] ([región]) - viento [dir] [vel]kt, swell [altura]m / [período]s [dir]
+✅ [Spot] ([balneario]) - [mañana/tarde]: viento [dir] [vel]kt, swell [altura]m / [período]s [dir]
 …
 ```
 
@@ -231,6 +236,7 @@ Emoji legend (still used inside the HTML and for chat-only mode):
 All 40 spots with their optimal conditions are in `references/spots.json`. Key fields:
 - `viento_optimo`: list of preferred wind directions (offshore)
 - `swell_optimo`: list of preferred swell directions
+- `balneario`: the balneario (or Montevideo barrio) the spot belongs to; for spots with a `lineup_url` it is the locality in that URL
 - `windguru_id`: Windguru spot ID the spot is scored against
 - `valoracion`: quality rating 1-5
 - `notas`: important context
