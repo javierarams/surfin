@@ -300,13 +300,16 @@ class PanelTest(unittest.TestCase):
         solis = solis[:solis.index("</article>")]
         self.assertNotIn("lineup", solis)
 
-    def test_windy_maps_fold_out_at_the_station_point_and_load_on_open(self):
+    def test_windy_maps_fold_out_under_the_station_chart_and_load_on_open(self):
         html = generate_html.render_html({"by_day": []}, {"stations": {"1911": {"lat": -34.89, "lon": -56.1}}},
                                          self.spots_by_slug, "2026-10-20 06:00", 7)
-        card = html[html.index('id="spot-playa-honda"'):]
-        card = card[:card.index("</article>")]
-        self.assertIn('<details class="windy">', card)
-        frames = re.findall(r"<iframe ([^>]*)>", card)
+        block = html[html.index('id="st-montevideo-1911"'):]
+        block = block[:block.index("</section>")]
+        self.assertLess(block.index('class="chart"'), block.index('<details class="windy">'))
+        self.assertIn("olas y viento en La Pantalla, Playa Honda y Playa Carrasco", block)
+        card = block[block.index('id="spot-playa-honda"'):]
+        self.assertNotIn('class="windy"', card[:card.index("</article>")])
+        frames = re.findall(r"<iframe ([^>]*)>", block)
         self.assertEqual(len(frames), 2)
         for frame, overlay in zip(frames, ("waves", "wind")):
             self.assertNotIn(" src=", frame)
@@ -314,8 +317,8 @@ class PanelTest(unittest.TestCase):
             query = parse_qs(urlparse(src).query)
             self.assertEqual(query["overlay"], [overlay])
             self.assertEqual((query["detailLat"], query["detailLon"]), (["-34.89"], ["-56.1"]))
-        other = html[html.index('id="spot-cuchilla-alta"'):]
-        self.assertNotIn('class="windy"', other[:other.index("</article>")])
+        other = html[html.index('id="st-canelones-313168"'):]
+        self.assertNotIn('class="windy"', other[:other.index("</section>")])
 
     def test_card_names_its_balneario_and_department(self):
         card = self.html[self.html.index('id="spot-bikini"'):]

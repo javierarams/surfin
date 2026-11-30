@@ -10,9 +10,9 @@ Output (stdout, or --out FILE): a self-contained HTML page with one tab per
 department (Montevideo, Canelones, Maldonado, Rocha). Each tab lists every spot
 of the department, ranked by its best slot (mañana or tarde) in the forecast
 window, and then one block per Windguru station the department's spots read: the
-spot cards (balneario, best slot, score per slot and day, and a fold-out pair of
-Windy maps, waves and wind, at the station's point) and the station's hourly
-Windguru-style table, drawn once, with the scored slots marked. A station read by
+spot cards (balneario, best slot, score per slot and day) and the station's hourly
+Windguru-style table, drawn once, with the scored slots marked, followed by a
+fold-out pair of Windy maps, waves and wind, at the station's point. A station read by
 several spots is labelled as shared and names them all, including spots of other
 departments.
 
@@ -506,27 +506,7 @@ html[data-view="manana"] table.slots td:not(.on-manana):not(.no-score) b {
          font-size: 12px; color: var(--muted); }
 .shares { margin: 10px 0 0; font-size: 12px; color: var(--accent-text); font-weight: 600; }
 .shares a { color: inherit; }
-.spots:has(.windy[open]) { align-items: start; }
-.foot { margin-top: auto; padding-top: 12px; display: grid; gap: 10px; }
-.links { margin: 0; }
-.windy { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-.windy summary { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer;
-                 list-style: none; font-size: 13px; font-weight: 650; border-radius: inherit; }
-.windy summary::-webkit-details-marker { display: none; }
-.windy summary svg { flex: none; width: 16px; height: 16px; color: var(--accent-text); }
-.windy summary small { color: var(--muted); font-size: 12px; font-weight: 500; }
-.windy summary::after { content: ""; margin-left: auto; width: 7px; height: 7px; flex: none;
-                        border: solid var(--muted); border-width: 0 2px 2px 0;
-                        transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
-.windy[open] summary::after { transform: translateY(2px) rotate(-135deg); }
-.windy summary:hover { color: var(--accent-text); }
-.windy summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.windy .maps { display: grid; gap: 10px; padding: 2px 10px 10px; }
-.windy figure { margin: 0; }
-.windy figcaption { margin: 0 2px 4px; font-size: 11px; font-weight: 700; color: var(--muted);
-                    letter-spacing: .05em; text-transform: uppercase; }
-.windy iframe { display: block; width: 100%; height: 300px; border: 0; border-radius: 8px;
-                background: var(--surface-3); }
+.links { margin: auto 0 0; padding-top: 12px; }
 .lineup { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
           background: var(--surface); border: 1px solid var(--border); color: var(--text);
           font-size: 13px; font-weight: 600; text-decoration: none; }
@@ -605,6 +585,29 @@ footer p { margin: 0; }
 footer .legend { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 footer .legend .pill { margin-right: 4px; }
 
+/* Windy maps */
+.windy { margin: 0 12px 16px; border: 1px solid var(--border); border-radius: 12px;
+         background: var(--surface); }
+.windy summary { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px;
+                 padding: 11px 44px 11px 14px; cursor: pointer; list-style: none; border-radius: inherit; }
+.windy summary::-webkit-details-marker { display: none; }
+.windy summary span { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+.windy summary svg { flex: none; width: 17px; height: 17px; color: var(--accent-text); }
+.windy summary small { color: var(--muted); font-size: 13px; }
+.windy summary::after { content: ""; position: absolute; right: 18px; top: 50%; width: 7px; height: 7px;
+                        border: solid var(--muted); border-width: 0 2px 2px 0;
+                        transform: translateY(-70%) rotate(45deg); transition: transform .2s; }
+.windy[open] summary::after { transform: translateY(-30%) rotate(-135deg); }
+.windy summary:hover span { color: var(--accent-text); }
+.windy summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.windy .maps { display: grid; gap: 12px; padding: 0 12px 12px;
+               grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.windy figure { margin: 0; }
+.windy figcaption { margin: 0 2px 5px; font-size: 11px; font-weight: 700; color: var(--muted);
+                    letter-spacing: .05em; text-transform: uppercase; }
+.windy iframe { display: block; width: 100%; height: 380px; border: 0; border-radius: 8px;
+                background: var(--surface-3); }
+
 @media (max-width: 700px) {
   .wrap { padding: 0 16px; }
   .hero .wrap { padding-top: 24px; padding-bottom: 52px; }
@@ -628,6 +631,9 @@ footer .legend .pill { margin-right: 4px; }
   .spot { padding: 14px 14px 14px 16px; }
   .chart figcaption { padding: 12px 16px 10px; }
   .table-wrap { margin: 0 8px; }
+  .windy { margin: 0 8px 12px; }
+  .windy .maps { padding: 0 8px 8px; }
+  .windy iframe { height: 320px; }
   table.wg .lbl { min-width: 0; padding: 0 6px; font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
@@ -823,22 +829,23 @@ def windy_src(lat: float, lon: float, overlay: str, product: str) -> str:
     })
 
 
-def render_windy(spot: dict, point: tuple[float, float] | None) -> str:
-    if not point:
+def render_windy(station: dict, name: str, spots: list[dict]) -> str:
+    if station.get("lat") is None or station.get("lon") is None:
         return ""
-    name = esc(spot_name(spot))
+    point = (station["lat"], station["lon"])
+    where = join_names([esc(spot_name(s)) for s in spots])
     maps = "".join(
         f'<figure><figcaption>{label}</figcaption>'
         f'<iframe data-src="{esc(windy_src(*point, overlay, product))}" '
-        f'title="Windy: {label.lower()} en {name}" loading="lazy" allowfullscreen></iframe></figure>'
+        f'title="Windy: {label.lower()} en {where}" loading="lazy" allowfullscreen></iframe></figure>'
         for overlay, label, product in WINDY_LAYERS)
-    return (f'<details class="windy"><summary>{WINDY_ICON}<span>Mapas de Windy</span>'
-            f'<small>olas y viento</small></summary><div class="maps">{maps}</div></details>')
+    return (f'<details class="windy"><summary><span>{WINDY_ICON}Mapas de Windy</span>'
+            f'<small>olas y viento en {where}</small></summary>'
+            f'<div class="maps">{maps}</div></details>')
 
 
 def render_spot(spot: dict, summaries: dict, views: list[dict], dates: list[str],
-                station_mates: list[dict], order: dict[str, int],
-                point: tuple[float, float] | None = None) -> str:
+                station_mates: list[dict], order: dict[str, int]) -> str:
     meta = [esc(spot.get("tipo_ola") or "")]
     if (spot.get("region") or "") != department_of(spot):
         meta.insert(0, esc(spot.get("region")))
@@ -869,15 +876,11 @@ def render_spot(spot: dict, summaries: dict, views: list[dict], dates: list[str]
         body.append(f'<p class="shares">Comparte pronóstico con {join_names(mates)}</p>')
     if spot.get("notas"):
         body.append(f'<p class="notas">{esc(spot["notas"])}</p>')
-    foot = []
     if spot.get("lineup_url"):
-        foot.append(f'<p class="links"><a class="lineup" href="{esc(spot["lineup_url"])}" '
+        body.append(f'<p class="links"><a class="lineup" href="{esc(spot["lineup_url"])}" '
                     f'target="_blank" rel="noopener" aria-label="Ver en Lineup: {esc(spot_name(spot))}">'
                     f'{LINEUP_ICON}Ver en Lineup'
                     f'<span aria-hidden="true"> ↗</span></a></p>')
-    foot.append(render_windy(spot, point))
-    if any(foot):
-        body.append(f'<div class="foot">{"".join(foot)}</div>')
 
     return (
         f'<article class="spot" id="{esc(spot_anchor(spot))}"{style}{orders}>'
@@ -991,12 +994,9 @@ def render_station(department: str, group: dict, normalized: dict, summaries: di
         notice = ('<p class="notice">Windguru no publica oleaje para esta estación: '
                   'el puntaje solo usa el viento.</p>')
 
-    point = None
-    if station.get("lat") is not None and station.get("lon") is not None:
-        point = (station["lat"], station["lon"])
     cards = "".join(
         render_spot(s, {k: summ.get(s.get("slug")) for k, summ in summaries.items()}, views, dates,
-                    [m for m in spots + elsewhere if m is not s], order["spots"][s["slug"]], point)
+                    [m for m in spots + elsewhere if m is not s], order["spots"][s["slug"]])
         for s in spots)
 
     here = [spot_link(s) for s in spots]
@@ -1022,6 +1022,7 @@ def render_station(department: str, group: dict, normalized: dict, summaries: di
         f'Ver en Windguru<span aria-hidden="true"> ↗</span></a></header>'
         f'<div class="spots" data-reorder>{cards}</div>'
         f'<figure class="chart"><figcaption>{caption}</figcaption>{chart}</figure>'
+        f'{render_windy(station, name, spots + elsewhere)}'
         f'</section>'
     )
 
