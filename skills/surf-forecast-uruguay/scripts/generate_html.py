@@ -530,7 +530,8 @@ table.wg thead th { font-weight: 700; color: var(--text); background: var(--surf
 table.wg thead .dayh { background: var(--surface-3); font-size: 12px; text-align: left; padding-left: 8px; }
 table.wg thead th.n { color: var(--muted); background: color-mix(in srgb, var(--surface-2) 70%, var(--surface-3)); }
 table.wg .slot-row td { background: var(--surface-2); }
-table.wg .slot-row .sl { height: 20px; font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+table.wg .slot-row .sl { height: 20px; font-size: 11px; font-weight: 700; letter-spacing: .02em;
+                         background: var(--bg-c); color: var(--fg-c); }
 table.wg .sl-manana { --bg-c: #fdf0c8; --fg-c: #713f12; }
 table.wg .sl-tarde { --bg-c: #fde0cc; --fg-c: #7c2d12; }
 table.wg .sl abbr { text-decoration: none; }
