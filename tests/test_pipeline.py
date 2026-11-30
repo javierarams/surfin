@@ -8,6 +8,7 @@ see scripts/setup.sh); they are skipped otherwise. They never open a browser.
 """
 
 import copy
+import html as html_lib
 import importlib.util
 import json
 import re
@@ -17,6 +18,7 @@ import tempfile
 import unicodedata
 import unittest
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "surf-forecast-uruguay"
@@ -298,6 +300,25 @@ class PanelTest(unittest.TestCase):
         solis = solis[:solis.index("</article>")]
         self.assertNotIn("lineup", solis)
 
+    def test_windy_maps_fold_out_under_the_station_chart_and_load_on_open(self):
+        html = generate_html.render_html({"by_day": []}, {"stations": {"1911": {"lat": -34.89, "lon": -56.1}}},
+                                         self.spots_by_slug, "2026-10-20 06:00", 7)
+        block = html[html.index('id="st-montevideo-1911"'):]
+        block = block[:block.index("</section>")]
+        self.assertLess(block.index('class="chart"'), block.index('<details class="windy">'))
+        self.assertIn("olas y viento en La Pantalla, Playa Honda y Playa Carrasco", block)
+        card = block[block.index('id="spot-playa-honda"'):]
+        self.assertNotIn('class="windy"', card[:card.index("</article>")])
+        frames = re.findall(r"<iframe ([^>]*)>", block)
+        self.assertEqual(len(frames), 2)
+        for frame, overlay in zip(frames, ("waves", "wind")):
+            self.assertNotIn(" src=", frame)
+            src = html_lib.unescape(re.search(r'data-src="([^"]*)"', frame).group(1))
+            query = parse_qs(urlparse(src).query)
+            self.assertEqual(query["overlay"], [overlay])
+            self.assertEqual((query["detailLat"], query["detailLon"]), (["-34.89"], ["-56.1"]))
+        other = html[html.index('id="st-canelones-313168"'):]
+        self.assertNotIn('class="windy"', other[:other.index("</section>")])
 
     def test_card_names_its_balneario_and_department(self):
         card = self.html[self.html.index('id="spot-bikini"'):]

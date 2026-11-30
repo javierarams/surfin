@@ -11,7 +11,8 @@ department (Montevideo, Canelones, Maldonado, Rocha). Each tab lists every spot
 of the department, ranked by its best slot (mañana or tarde) in the forecast
 window, and then one block per Windguru station the department's spots read: the
 spot cards (balneario, best slot, score per slot and day) and the station's hourly
-Windguru-style table, drawn once, with the scored slots marked. A station read by
+Windguru-style table, drawn once, with the scored slots marked, followed by a
+fold-out pair of Windy maps, waves and wind, at the station's point. A station read by
 several spots is labelled as shared and names them all, including spots of other
 departments.
 
@@ -32,6 +33,7 @@ import math
 import os
 import sys
 from typing import Any
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from score_spots import SLOTS, slot_of
@@ -583,6 +585,29 @@ footer p { margin: 0; }
 footer .legend { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 footer .legend .pill { margin-right: 4px; }
 
+/* Windy maps */
+.windy { margin: 0 12px 16px; border: 1px solid var(--border); border-radius: 12px;
+         background: var(--surface); }
+.windy summary { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px;
+                 padding: 11px 44px 11px 14px; cursor: pointer; list-style: none; border-radius: inherit; }
+.windy summary::-webkit-details-marker { display: none; }
+.windy summary span { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+.windy summary svg { flex: none; width: 17px; height: 17px; color: var(--accent-text); }
+.windy summary small { color: var(--muted); font-size: 13px; }
+.windy summary::after { content: ""; position: absolute; right: 18px; top: 50%; width: 7px; height: 7px;
+                        border: solid var(--muted); border-width: 0 2px 2px 0;
+                        transform: translateY(-70%) rotate(45deg); transition: transform .2s; }
+.windy[open] summary::after { transform: translateY(-30%) rotate(-135deg); }
+.windy summary:hover span { color: var(--accent-text); }
+.windy summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.windy .maps { display: grid; gap: 12px; padding: 0 12px 12px;
+               grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.windy figure { margin: 0; }
+.windy figcaption { margin: 0 2px 5px; font-size: 11px; font-weight: 700; color: var(--muted);
+                    letter-spacing: .05em; text-transform: uppercase; }
+.windy iframe { display: block; width: 100%; height: 380px; border: 0; border-radius: 8px;
+                background: var(--surface-3); }
+
 @media (max-width: 700px) {
   .wrap { padding: 0 16px; }
   .hero .wrap { padding-top: 24px; padding-bottom: 52px; }
@@ -606,6 +631,9 @@ footer .legend .pill { margin-right: 4px; }
   .spot { padding: 14px 14px 14px 16px; }
   .chart figcaption { padding: 12px 16px 10px; }
   .table-wrap { margin: 0 8px; }
+  .windy { margin: 0 8px 12px; }
+  .windy .maps { padding: 0 8px 8px; }
+  .windy iframe { height: 320px; }
   table.wg .lbl { min-width: 0; padding: 0 6px; font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
@@ -625,6 +653,14 @@ PIN_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
             'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
             '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/>'
             '<circle cx="12" cy="9.5" r="2.5"/></svg>')
+
+WINDY_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+              'stroke-linecap="round" aria-hidden="true">'
+              '<path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/></svg>')
+
+WINDY_EMBED = "https://embed.windy.com/embed.html"
+
+WINDY_LAYERS = (("waves", "Olas", "ecmwfWaves"), ("wind", "Viento", "ecmwf"))
 
 WAVES_SVG = ('<svg class="waves" viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true">'
              '<path fill="currentColor" opacity=".35" d="M0 22c120 14 240 18 360 10S600 6 720 8s240 18 '
@@ -783,6 +819,29 @@ def render_spot_best(summary: dict | None, view: dict) -> str:
     if flags:
         parts.append(f'<p class="flags">{esc(flags)}</p>')
     return f'<div data-v="{view["key"]}">{"".join(parts)}</div>'
+
+
+def windy_src(lat: float, lon: float, overlay: str, product: str) -> str:
+    return WINDY_EMBED + "?" + urlencode({
+        "type": "map", "location": "coordinates", "metricWind": "kt", "metricTemp": "°C",
+        "zoom": 10, "overlay": overlay, "product": product, "level": "surface",
+        "lat": lat, "lon": lon, "detailLat": lat, "detailLon": lon, "marker": "true",
+    })
+
+
+def render_windy(station: dict, name: str, spots: list[dict]) -> str:
+    if station.get("lat") is None or station.get("lon") is None:
+        return ""
+    point = (station["lat"], station["lon"])
+    where = join_names([esc(spot_name(s)) for s in spots])
+    maps = "".join(
+        f'<figure><figcaption>{label}</figcaption>'
+        f'<iframe data-src="{esc(windy_src(*point, overlay, product))}" '
+        f'title="Windy: {label.lower()} en {where}" loading="lazy" allowfullscreen></iframe></figure>'
+        for overlay, label, product in WINDY_LAYERS)
+    return (f'<details class="windy"><summary><span>{WINDY_ICON}Mapas de Windy</span>'
+            f'<small>olas y viento en {where}</small></summary>'
+            f'<div class="maps">{maps}</div></details>')
 
 
 def render_spot(spot: dict, summaries: dict, views: list[dict], dates: list[str],
@@ -963,6 +1022,7 @@ def render_station(department: str, group: dict, normalized: dict, summaries: di
         f'Ver en Windguru<span aria-hidden="true"> ↗</span></a></header>'
         f'<div class="spots" data-reorder>{cards}</div>'
         f'<figure class="chart"><figcaption>{caption}</figcaption>{chart}</figure>'
+        f'{render_windy(station, name, spots + elsewhere)}'
         f'</section>'
     )
 
@@ -1165,6 +1225,24 @@ TABS_JS = """
     var saved = document.getElementById('tab-' + stored('%(dep_key)s'));
     select(tabs.indexOf(saved) >= 0 ? saved : tabs[0], false);
   }
+  // Windy embeds share storage on their origin: two loading at once can swap their overlays.
+  var windyQueue = [], windyBusy = false;
+  function windyNext() {
+    var frame = windyQueue.shift();
+    windyBusy = !!frame;
+    if (!frame) return;
+    frame.addEventListener('load', windyNext, {once: true});
+    frame.src = frame.getAttribute('data-src');
+    frame.removeAttribute('data-src');
+  }
+  document.addEventListener('toggle', function (e) {
+    var box = e.target;
+    if (!box.open || !box.classList || !box.classList.contains('windy')) return;
+    Array.prototype.forEach.call(box.querySelectorAll('iframe[data-src]'), function (frame) {
+      if (windyQueue.indexOf(frame) < 0) windyQueue.push(frame);
+    });
+    if (!windyBusy) windyNext();
+  }, true);
 })();
 """
 
