@@ -1225,23 +1225,13 @@ TABS_JS = """
     var saved = document.getElementById('tab-' + stored('%(dep_key)s'));
     select(tabs.indexOf(saved) >= 0 ? saved : tabs[0], false);
   }
-  // Windy embeds share storage on their origin: two loading at once can swap their overlays.
-  var windyQueue = [], windyBusy = false;
-  function windyNext() {
-    var frame = windyQueue.shift();
-    windyBusy = !!frame;
-    if (!frame) return;
-    frame.addEventListener('load', windyNext, {once: true});
-    frame.src = frame.getAttribute('data-src');
-    frame.removeAttribute('data-src');
-  }
   document.addEventListener('toggle', function (e) {
     var box = e.target;
     if (!box.open || !box.classList || !box.classList.contains('windy')) return;
     Array.prototype.forEach.call(box.querySelectorAll('iframe[data-src]'), function (frame) {
-      if (windyQueue.indexOf(frame) < 0) windyQueue.push(frame);
+      frame.src = frame.getAttribute('data-src');
+      frame.removeAttribute('data-src');
     });
-    if (!windyBusy) windyNext();
   }, true);
 })();
 """
