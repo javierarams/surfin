@@ -316,6 +316,9 @@ class PanelTest(unittest.TestCase):
             src = html_lib.unescape(re.search(r'data-src="([^"]*)"', frame).group(1))
             query = parse_qs(urlparse(src).query)
             self.assertEqual(query["overlay"], [overlay])
+            self.assertIn(f'data-overlay="{overlay}"', frame)
+            self.assertEqual(query["zoom"], [str(generate_html.WINDY_MAX_ZOOM)])
+            self.assertEqual(query["embedMake"], ["true"])
             self.assertEqual((query["detailLat"], query["detailLon"]), (["-34.89"], ["-56.1"]))
         other = html[html.index('id="st-canelones-313168"'):]
         self.assertNotIn('class="windy"', other[:other.index("</section>")])

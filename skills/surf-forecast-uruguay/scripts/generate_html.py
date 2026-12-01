@@ -658,7 +658,11 @@ WINDY_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
               'stroke-linecap="round" aria-hidden="true">'
               '<path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/></svg>')
 
-WINDY_EMBED = "https://embed.windy.com/embed.html"
+WINDY_ORIGIN = "https://embed.windy.com"
+WINDY_EMBED = WINDY_ORIGIN + "/embed.html"
+WINDY_MAX_ZOOM = 11  # embed.windy.com caps its map at zoom 11
+WINDY_RETRIES = 3
+WINDY_SETTLE_MS = 2000
 
 WINDY_LAYERS = (("waves", "Olas", "ecmwfWaves"), ("wind", "Viento", "ecmwf"))
 
@@ -824,8 +828,9 @@ def render_spot_best(summary: dict | None, view: dict) -> str:
 def windy_src(lat: float, lon: float, overlay: str, product: str) -> str:
     return WINDY_EMBED + "?" + urlencode({
         "type": "map", "location": "coordinates", "metricWind": "kt", "metricTemp": "°C",
-        "zoom": 10, "overlay": overlay, "product": product, "level": "surface",
+        "zoom": WINDY_MAX_ZOOM, "overlay": overlay, "product": product, "level": "surface",
         "lat": lat, "lon": lon, "detailLat": lat, "detailLon": lon, "marker": "true",
+        "embedMake": "true",
     })
 
 
@@ -836,7 +841,7 @@ def render_windy(station: dict, name: str, spots: list[dict]) -> str:
     where = join_names([esc(spot_name(s)) for s in spots])
     maps = "".join(
         f'<figure><figcaption>{label}</figcaption>'
-        f'<iframe data-src="{esc(windy_src(*point, overlay, product))}" '
+        f'<iframe data-src="{esc(windy_src(*point, overlay, product))}" data-overlay="{overlay}" '
         f'title="Windy: {label.lower()} en {where}" loading="lazy" allowfullscreen></iframe></figure>'
         for overlay, label, product in WINDY_LAYERS)
     return (f'<details class="windy"><summary><span>{WINDY_ICON}Mapas de Windy</span>'
@@ -1233,6 +1238,25 @@ TABS_JS = """
       frame.removeAttribute('data-src');
     });
   }, true);
+  /* Windy's embed races its own start-up against the overlay in the URL and on a cold
+     load can settle on wind. With embedMake in the URL it posts "updateValues" to the
+     parent with the overlay it shows, so a map that settled wrong is reloaded. */
+  var windyFrames = document.querySelectorAll('iframe[data-overlay]');
+  window.addEventListener('message', function (e) {
+    if (e.origin !== '%(windy_origin)s' || !e.data || e.data.type !== 'updateValues') return;
+    var frame = Array.prototype.filter.call(windyFrames, function (f) {
+      return f.contentWindow === e.source;
+    })[0];
+    if (!frame) return;
+    frame.windyOverlay = e.data.payload && e.data.payload.overlay;
+    clearTimeout(frame.windyCheck);
+    frame.windyCheck = setTimeout(function () {
+      var tries = frame.windyTries || 0;
+      if (frame.windyOverlay === frame.getAttribute('data-overlay') || tries >= %(windy_retries)d) return;
+      frame.windyTries = tries + 1;
+      frame.src = frame.getAttribute('src');
+    }, %(windy_settle_ms)d);
+  });
 })();
 """
 
@@ -1264,7 +1288,9 @@ def render_html(scored: dict, normalized: dict, spots_by_slug: dict,
 
     keys = json.dumps([v["key"] for v in views])
     head_js = HEAD_JS % {"view": STORE_VIEW, "views": keys}
-    tabs_js = TABS_JS % {"default": VIEW_DEFAULT, "view_key": STORE_VIEW, "dep_key": STORE_DEPARTMENT}
+    tabs_js = TABS_JS % {"default": VIEW_DEFAULT, "view_key": STORE_VIEW, "dep_key": STORE_DEPARTMENT,
+                         "windy_origin": WINDY_ORIGIN, "windy_retries": WINDY_RETRIES,
+                         "windy_settle_ms": WINDY_SETTLE_MS}
 
     return f"""<!DOCTYPE html>
 <html lang="es" data-view="{VIEW_DEFAULT}">
