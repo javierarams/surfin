@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: "30 8 * * *"
   workflow_dispatch:
+  push:
+    branches: [fm/surf-actions-diario]
 
 permissions:
   contents: write
@@ -53,7 +55,7 @@ jobs:
 
       # Pushes made with GITHUB_TOKEN do not start the Pages build from the branch.
       - name: Request Pages build
-        if: steps.commit.outputs.pushed == 'true' && github.ref_name == github.event.repository.default_branch
+        if: steps.commit.outputs.pushed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
