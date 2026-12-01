@@ -1,0 +1,59 @@
+name: Daily report
+
+on:
+  schedule:
+    - cron: "30 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: daily-report
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # Only the venv and Playwright's browsers; the per-station Windguru cache under
+      # ~/.cache/surf-forecast-uruguay/windguru must never be restored into a run.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/surf-forecast-uruguay/venv
+            ~/.cache/ms-playwright
+          key: surf-venv-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('skills/surf-forecast-uruguay/requirements.txt') }}
+
+      - name: Test
+        run: python -m unittest discover -s tests
+
+      - name: Build report
+        run: bash skills/surf-forecast-uruguay/scripts/run_surf_html.sh --no-cache --out docs/index.html
+
+      - id: commit
+        name: Commit report
+        run: |
+          git diff --quiet -- docs/index.html && exit 0
+          git config user.name "Javier Aramberri"
+          git config user.email "javieraramberri37@gmail.com"
+          git commit -m "chore: refresh surf report" -- docs/index.html
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      # Pushes made with GITHUB_TOKEN do not start the Pages build from the branch.
+      - name: Request Pages build
+        if: steps.commit.outputs.pushed == 'true' && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
