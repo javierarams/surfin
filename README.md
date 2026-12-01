@@ -16,10 +16,24 @@ skill; `docs/windguru-fetching.md` explains how and why Windguru is read through
 ## Web page
 
 https://javierarams.github.io/surfin/ is `docs/index.html` on `main`, served by GitHub Pages from
-that folder (Pages source: "Deploy from a branch", branch `main`, folder `/docs`). Nothing runs in
-GitHub Actions: the report is built locally and the page is committed.
+that folder (Pages source: "Deploy from a branch", branch `main`, folder `/docs`).
 
-To publish a fresh report, from the repository root on an up-to-date `main`:
+The workflow `.github/workflows/daily-report.yml` regenerates it every day at 5:30 Uruguay time
+(cron `30 8 * * *`, UTC; GitHub often starts scheduled runs some minutes late). It runs the tests,
+builds the report with `--no-cache`, commits `docs/index.html` to `main` when it changed, and asks
+Pages to rebuild, because a push made with the workflow's `GITHUB_TOKEN` does not start the Pages
+build on its own.
+
+To refresh the page now, run the workflow by hand from the Actions tab ("Daily report", "Run
+workflow") or with the GitHub CLI:
+
+```bash
+gh workflow run daily-report.yml --ref main
+```
+
+A run started on another branch commits the report to that branch, and Pages keeps serving `main`.
+
+To build and publish it locally instead, from the repository root on an up-to-date `main`:
 
 ```bash
 bash skills/surf-forecast-uruguay/scripts/run_surf_html.sh --no-cache --out docs/index.html
