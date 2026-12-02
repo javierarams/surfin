@@ -18,17 +18,23 @@ skill; `docs/windguru-fetching.md` explains how and why Windguru is read through
 https://javierarams.github.io/surfin/ is `docs/index.html` on `main`, served by GitHub Pages from
 that folder (Pages source: "Deploy from a branch", branch `main`, folder `/docs`).
 
-The workflow `.github/workflows/daily-report.yml` regenerates it every day at 5:30 Uruguay time
-(cron `30 8 * * *`, UTC; GitHub often starts scheduled runs some minutes late). It runs the tests,
-builds the report with `--no-cache`, commits `docs/index.html` to `main` when it changed, and asks
-Pages to rebuild, because a push made with the workflow's `GITHUB_TOKEN` does not start the Pages
-build on its own.
+The workflow `.github/workflows/daily-report.yml` regenerates it every day from 5:30 Uruguay time.
+GitHub starts this repository's scheduled runs hours late (4 to 12 hours in Oct-Nov 2026) and may
+drop one, so the workflow is scheduled every hour (cron `41 * * * *`) and each run first asks
+`.github/scripts/report_due.py` whether the day's report is due: it is from 05:30 Uruguay time
+until the `docs/index.html` on `main` says it was generated at or after 05:30 that day. The first run past
+that time builds; the others stop after that check, and a failed build is retried by the next run.
+A build runs the tests, builds the report with `--no-cache`, commits `docs/index.html` to `main`
+when it changed, and asks Pages to rebuild, because a push made with the workflow's `GITHUB_TOKEN`
+does not start the Pages build on its own.
 
 To refresh the page now, run the workflow by hand from the Actions tab ("Daily report", "Run
-workflow") or with the GitHub CLI:
+workflow") or with the GitHub CLI. A manual run always builds, unless `if_due` is set, which makes
+it check like a scheduled run:
 
 ```bash
 gh workflow run daily-report.yml --ref main
+gh workflow run daily-report.yml --ref main -f if_due=true
 ```
 
 A run started on another branch commits the report to that branch, and Pages keeps serving `main`.
