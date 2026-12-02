@@ -13,7 +13,7 @@ window, and then one block per Windguru station the department's spots read: the
 spot cards (balneario, best slot, score per slot and day) and the station's hourly
 Windguru-style table, drawn once, with the scored slots marked, followed by a
 fold-out pair of Windy maps, waves and wind, at the station's point, under a timeline of
-the station's forecast hours that moves both maps to the hour picked. A station read by
+the station's daytime forecast hours that moves both maps to the hour picked. A station read by
 several spots is labelled as shared and names them all, including spots of other
 departments.
 
@@ -856,8 +856,11 @@ def windy_src(lat: float, lon: float, overlay: str, product: str) -> str:
     })
 
 
+WINDY_HOURS = range(5, 21)
+
+
 def windy_days(station: dict, max_days: int) -> list[tuple[str, list[int]]]:
-    """The station's forecast hours as Unix times, per day, for the Windy timeline."""
+    """The station's daytime forecast hours as Unix times, per day, for the Windy timeline."""
     days = []
     for day in station.get("days", [])[:max_days]:
         stamps = []
@@ -865,6 +868,8 @@ def windy_days(station: dict, max_days: int) -> list[tuple[str, list[int]]]:
             try:
                 local = dt.datetime.strptime(f'{day["date"]} {hour["local"]}', "%Y-%m-%d %H:%M")
             except (KeyError, TypeError, ValueError):
+                continue
+            if local.hour not in WINDY_HOURS:
                 continue
             stamps.append(int(local.replace(tzinfo=UY_TZ).timestamp()))
         if stamps:

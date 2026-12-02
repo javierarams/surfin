@@ -325,14 +325,16 @@ class PanelTest(unittest.TestCase):
         self.assertNotIn('class="windy"', other[:other.index("</section>")])
         self.assertNotIn('class="timeline"', block)
 
-    def test_windy_timeline_offers_the_station_hours_and_reloads_both_maps_at_one(self):
+    def test_windy_timeline_offers_the_station_daytime_hours_and_reloads_both_maps_at_one(self):
         station = {"lat": -34.89, "lon": -56.1, "sunrise": "06:00", "sunset": "20:00", "days": [
-            {"date": "2026-10-20", "hours": [{"local": "09:00"}, {"local": "21:00"}]},
-            {"date": "2026-10-21", "hours": [{"local": "00:00"}]},
-            {"date": "2026-10-22", "hours": [{"local": "03:00"}]},
+            {"date": "2026-10-20", "hours": [{"local": "03:00"}, {"local": "05:00"}, {"local": "09:00"},
+                                             {"local": "20:00"}, {"local": "21:00"}]},
+            {"date": "2026-10-21", "hours": [{"local": "00:00"}, {"local": "04:00"}, {"local": "23:00"}]},
+            {"date": "2026-10-22", "hours": [{"local": "06:00"}]},
+            {"date": "2026-10-23", "hours": [{"local": "12:00"}]},
         ]}
         html = generate_html.render_html({"by_day": []}, {"stations": {"1911": station}},
-                                         self.spots_by_slug, "2026-10-20 06:00", 2)
+                                         self.spots_by_slug, "2026-10-20 06:00", 3)
         block = html[html.index('id="st-montevideo-1911"'):]
         block = block[:block.index("</section>")]
         windy = block[block.index('<details class="windy">'):]
@@ -344,8 +346,8 @@ class PanelTest(unittest.TestCase):
             return str(int(dt.datetime(2026, 10, day, hour, tzinfo=dt.timezone.utc).timestamp()))
 
         self.assertEqual(re.findall(r'data-day="([^"]*)" data-t="([^"]*)">([^<]*)<', windy), [
-            ("Martes 20/10", f"{utc(20, 12)} {utc(21, 0)}", "Ma 20"),
-            ("Miércoles 21/10", utc(21, 3), "Mi 21"),
+            ("Martes 20/10", f"{utc(20, 8)} {utc(20, 12)} {utc(20, 23)}", "Ma 20"),
+            ("Jueves 22/10", utc(22, 9), "Ju 22"),
         ])
         self.assertIn("url += '&calendar=in&forecast=' + ((frame.windyTime - Date.now()) / 36e5)", html)
         self.assertIn("timeZone: 'America/Montevideo'", html)
