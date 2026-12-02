@@ -13,9 +13,9 @@ window, and then one block per Windguru station the department's spots read: the
 spot cards (balneario, best slot, score per slot and day) and the station's hourly
 Windguru-style table, drawn once, with the scored slots marked, followed by a
 fold-out pair of Windy maps, waves and wind, at the station's point, under a timeline of
-the station's daytime forecast hours that moves both maps to the hour picked. A station read by
-several spots is labelled as shared and names them all, including spots of other
-departments.
+every hour from 05:00 to 20:00 of the station's forecast days that moves both maps to the
+hour picked. A station read by several spots is labelled as shared and names them all,
+including spots of other departments.
 
 Tokens-saving design: this script does NOT echo any data to stdout besides the
 HTML itself. The caller (run_surf_html.sh) only needs to read the file path —
@@ -860,20 +860,18 @@ WINDY_HOURS = range(5, 21)
 
 
 def windy_days(station: dict, max_days: int) -> list[tuple[str, list[int]]]:
-    """The station's daytime forecast hours as Unix times, per day, for the Windy timeline."""
+    """Every daytime hour, as Unix times, of each forecast day with a daytime forecast hour."""
     days = []
     for day in station.get("days", [])[:max_days]:
-        stamps = []
-        for hour in day.get("hours", []):
-            try:
-                local = dt.datetime.strptime(f'{day["date"]} {hour["local"]}', "%Y-%m-%d %H:%M")
-            except (KeyError, TypeError, ValueError):
-                continue
-            if local.hour not in WINDY_HOURS:
-                continue
-            stamps.append(int(local.replace(tzinfo=UY_TZ).timestamp()))
-        if stamps:
-            days.append((day["date"], stamps))
+        try:
+            date = dt.date.fromisoformat(day["date"])
+            hours = {dt.datetime.strptime(h["local"], "%H:%M").hour for h in day.get("hours", [])}
+        except (KeyError, TypeError, ValueError):
+            continue
+        if hours.isdisjoint(WINDY_HOURS):
+            continue
+        days.append((day["date"], [int(dt.datetime.combine(date, dt.time(hour), UY_TZ).timestamp())
+                                   for hour in WINDY_HOURS]))
     return days
 
 
