@@ -325,7 +325,7 @@ class PanelTest(unittest.TestCase):
         self.assertNotIn('class="windy"', other[:other.index("</section>")])
         self.assertNotIn('class="timeline"', block)
 
-    def test_windy_timeline_offers_the_station_daytime_hours_and_reloads_both_maps_at_one(self):
+    def test_windy_timeline_offers_every_daytime_hour_of_each_forecast_day_and_reloads_both_maps_at_one(self):
         station = {"lat": -34.89, "lon": -56.1, "sunrise": "06:00", "sunset": "20:00", "days": [
             {"date": "2026-10-20", "hours": [{"local": "03:00"}, {"local": "05:00"}, {"local": "09:00"},
                                              {"local": "20:00"}, {"local": "21:00"}]},
@@ -345,9 +345,12 @@ class PanelTest(unittest.TestCase):
         def utc(day: int, hour: int) -> str:
             return str(int(dt.datetime(2026, 10, day, hour, tzinfo=dt.timezone.utc).timestamp()))
 
+        def daytime(day: int) -> str:
+            return " ".join(utc(day, hour) for hour in range(8, 24))
+
         self.assertEqual(re.findall(r'data-day="([^"]*)" data-t="([^"]*)">([^<]*)<', windy), [
-            ("Martes 20/10", f"{utc(20, 8)} {utc(20, 12)} {utc(20, 23)}", "Ma 20"),
-            ("Jueves 22/10", utc(22, 9), "Ju 22"),
+            ("Martes 20/10", daytime(20), "Ma 20"),
+            ("Jueves 22/10", daytime(22), "Ju 22"),
         ])
         self.assertIn("url += '&calendar=in&forecast=' + ((frame.windyTime - Date.now()) / 36e5)", html)
         self.assertIn("timeZone: 'America/Montevideo'", html)
