@@ -12,7 +12,8 @@ of the department, ranked by its best slot (mañana or tarde) in the forecast
 window, and then one block per Windguru station the department's spots read: the
 spot cards (balneario, best slot, score per slot and day) and the station's hourly
 Windguru-style table, drawn once, with the scored slots marked, followed by a
-fold-out pair of Windy maps, waves and wind, at the station's point. A station read by
+fold-out pair of Windy maps, waves and wind, at the station's point, under a timeline of
+the station's forecast hours that moves both maps to the hour picked. A station read by
 several spots is labelled as shared and names them all, including spots of other
 departments.
 
@@ -605,6 +606,24 @@ footer .legend .pill { margin-right: 4px; }
 .windy figure { margin: 0; }
 .windy figcaption { margin: 0 2px 5px; font-size: 11px; font-weight: 700; color: var(--muted);
                     letter-spacing: .05em; text-transform: uppercase; }
+.timeline { display: grid; gap: 8px; padding: 0 12px 12px; }
+.timeline-status { margin: 0 2px; font-size: 13px; color: var(--muted); }
+.timeline-status strong { color: var(--text); }
+.timeline-days { display: flex; flex-wrap: wrap; gap: 4px; }
+.timeline-hours { display: grid; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); }
+.timeline button { appearance: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted);
+             min-width: 40px; min-height: 34px; padding: 4px 10px; border-radius: 8px; cursor: pointer;
+             border: 1px solid var(--border); background: var(--surface-2);
+             white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
+.timeline button:hover:not(:disabled) { color: var(--text); background: var(--surface-3); }
+.timeline button[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft);
+                                  border-color: var(--accent); box-shadow: inset 0 0 0 .5px var(--accent); }
+.timeline-days [data-day][aria-pressed="true"] { color: var(--text); background: var(--surface-3);
+                                         border-color: var(--border-strong); box-shadow: none; }
+.timeline-days [data-day].picked { color: var(--accent-text); box-shadow: inset 0 -2px 0 var(--accent); }
+.timeline button:disabled { opacity: .4; cursor: default; }
+.timeline .timeline-now { margin-right: 8px; }
+.timeline-hours button { padding: 4px 0; }
 .windy iframe { display: block; width: 100%; height: 380px; border: 0; border-radius: 8px;
                 background: var(--surface-3); }
 
@@ -632,7 +651,10 @@ footer .legend .pill { margin-right: 4px; }
   .chart figcaption { padding: 12px 16px 10px; }
   .table-wrap { margin: 0 8px; }
   .windy { margin: 0 8px 12px; }
-  .windy .maps { padding: 0 8px 8px; }
+  .windy .maps, .timeline { padding: 0 8px 8px; }
+  .timeline-days { flex-wrap: nowrap; }
+  .timeline-days button { flex: 1 1 0; min-width: 0; padding: 4px 0; font-size: 12px; }
+  .timeline .timeline-now { flex: none; padding: 4px 8px; margin-right: 2px; }
   .windy iframe { height: 320px; }
   table.wg .lbl { min-width: 0; padding: 0 6px; font-size: 11px; }
 }
@@ -834,7 +856,37 @@ def windy_src(lat: float, lon: float, overlay: str, product: str) -> str:
     })
 
 
-def render_windy(station: dict, name: str, spots: list[dict]) -> str:
+def windy_days(station: dict, max_days: int) -> list[tuple[str, list[int]]]:
+    """The station's forecast hours as Unix times, per day, for the Windy timeline."""
+    days = []
+    for day in station.get("days", [])[:max_days]:
+        stamps = []
+        for hour in day.get("hours", []):
+            try:
+                local = dt.datetime.strptime(f'{day["date"]} {hour["local"]}', "%Y-%m-%d %H:%M")
+            except (KeyError, TypeError, ValueError):
+                continue
+            stamps.append(int(local.replace(tzinfo=UY_TZ).timestamp()))
+        if stamps:
+            days.append((day["date"], stamps))
+    return days
+
+
+def render_windy_timeline(days: list[tuple[str, list[int]]]) -> str:
+    if not days:
+        return ""
+    buttons = "".join(
+        f'<button type="button" aria-pressed="false" data-day="{esc(day_long(date))}" '
+        f'data-t="{" ".join(map(str, stamps))}">{day_short(date)}</button>'
+        for date, stamps in days)
+    return ('<div class="timeline" role="group" aria-label="Hora de los mapas de Windy">'
+            '<p class="timeline-status">Hora de los mapas: <strong aria-live="polite">ahora</strong></p>'
+            '<div class="timeline-days">'
+            f'<button type="button" class="timeline-now" aria-pressed="true">Ahora</button>{buttons}</div>'
+            '<div class="timeline-hours"></div></div>')
+
+
+def render_windy(station: dict, name: str, spots: list[dict], max_days: int) -> str:
     if station.get("lat") is None or station.get("lon") is None:
         return ""
     point = (station["lat"], station["lon"])
@@ -846,6 +898,7 @@ def render_windy(station: dict, name: str, spots: list[dict]) -> str:
         for overlay, label, product in WINDY_LAYERS)
     return (f'<details class="windy"><summary><span>{WINDY_ICON}Mapas de Windy</span>'
             f'<small>olas y viento en {where}</small></summary>'
+            f'{render_windy_timeline(windy_days(station, max_days))}'
             f'<div class="maps">{maps}</div></details>')
 
 
@@ -1027,7 +1080,7 @@ def render_station(department: str, group: dict, normalized: dict, summaries: di
         f'Ver en Windguru<span aria-hidden="true"> ↗</span></a></header>'
         f'<div class="spots" data-reorder>{cards}</div>'
         f'<figure class="chart"><figcaption>{caption}</figcaption>{chart}</figure>'
-        f'{render_windy(station, name, spots + elsewhere)}'
+        f'{render_windy(station, name, spots + elsewhere, days_count)}'
         f'</section>'
     )
 
@@ -1230,12 +1283,85 @@ TABS_JS = """
     var saved = document.getElementById('tab-' + stored('%(dep_key)s'));
     select(tabs.indexOf(saved) >= 0 ? saved : tabs[0], false);
   }
+  /* The embed reads calendar=in&forecast=<hours> once, at start-up, as hours from its own
+     load time, so a picked hour is turned into an offset each time a map loads. */
+  function windyLoad(frame) {
+    var url = frame.getAttribute('data-src');
+    if (frame.windyTime) {
+      url += '&calendar=in&forecast=' + ((frame.windyTime - Date.now()) / 36e5).toFixed(6);
+    }
+    frame.src = url;
+  }
+  var hourFmt = new Intl.DateTimeFormat('es-UY', {timeZone: '%(tz)s', hour: '2-digit', hourCycle: 'h23'});
+  function hourOf(t) { return hourFmt.format(new Date(t)).replace(/\\D/g, ''); }
+  function stampsOf(btn) {
+    return btn.getAttribute('data-t').split(' ').map(function (s) { return s * 1000; });
+  }
+  function isPast(t) { return t + 36e5 <= Date.now(); }
+  function timeline(box) {
+    var line = box.querySelector('.timeline');
+    if (!line) return;
+    var frames = Array.prototype.slice.call(box.querySelectorAll('iframe[data-overlay]'));
+    var now = line.querySelector('.timeline-now');
+    var days = Array.prototype.slice.call(line.querySelectorAll('[data-day]'));
+    var hours = line.querySelector('.timeline-hours');
+    var status = line.querySelector('.timeline-status strong');
+    function showDay(day) {
+      line.day = day;
+      days.forEach(function (d) { d.setAttribute('aria-pressed', d === day ? 'true' : 'false'); });
+      hours.textContent = '';
+      stampsOf(day).forEach(function (t) {
+        var b = document.createElement('button');
+        var label = day.getAttribute('data-day') + ', ' + hourOf(t) + ':00';
+        b.type = 'button';
+        b.textContent = hourOf(t);
+        b.title = label;
+        b.setAttribute('aria-label', label);
+        b.setAttribute('aria-pressed', t === line.time ? 'true' : 'false');
+        b.disabled = isPast(t);
+        b.windyTime = t;
+        b.addEventListener('click', function () { pick(t, label, day); });
+        hours.appendChild(b);
+      });
+    }
+    function pick(t, label, day) {
+      line.time = t;
+      days.forEach(function (d) { d.classList.toggle('picked', d === day); });
+      now.setAttribute('aria-pressed', t ? 'false' : 'true');
+      Array.prototype.forEach.call(hours.children, function (b) {
+        b.setAttribute('aria-pressed', b.windyTime === t ? 'true' : 'false');
+      });
+      status.textContent = t ? label : 'ahora';
+      frames.forEach(function (frame) {
+        frame.windyTime = t;
+        frame.windyTries = 0;
+        windyLoad(frame);
+      });
+    }
+    days.forEach(function (d) {
+      var stamps = stampsOf(d);
+      d.disabled = isPast(stamps[stamps.length - 1]);
+    });
+    var open = days.filter(function (d) { return !d.disabled; });
+    if (!open.length) {
+      line.hidden = true;
+      return;
+    }
+    if (line.ready) {
+      showDay(line.day && !line.day.disabled ? line.day : open[0]);
+      return;
+    }
+    line.ready = true;
+    now.addEventListener('click', function () { pick(null, null, null); });
+    days.forEach(function (d) { d.addEventListener('click', function () { showDay(d); }); });
+    showDay(open[0]);
+  }
   document.addEventListener('toggle', function (e) {
     var box = e.target;
     if (!box.open || !box.classList || !box.classList.contains('windy')) return;
-    Array.prototype.forEach.call(box.querySelectorAll('iframe[data-src]'), function (frame) {
-      frame.src = frame.getAttribute('data-src');
-      frame.removeAttribute('data-src');
+    timeline(box);
+    Array.prototype.forEach.call(box.querySelectorAll('iframe[data-overlay]'), function (frame) {
+      if (!frame.getAttribute('src')) windyLoad(frame);
     });
   }, true);
   /* Windy's embed races its own start-up against the overlay in the URL and on a cold
@@ -1254,7 +1380,7 @@ TABS_JS = """
       var tries = frame.windyTries || 0;
       if (frame.windyOverlay === frame.getAttribute('data-overlay') || tries >= %(windy_retries)d) return;
       frame.windyTries = tries + 1;
-      frame.src = frame.getAttribute('src');
+      windyLoad(frame);
     }, %(windy_settle_ms)d);
   });
 })();
@@ -1290,7 +1416,7 @@ def render_html(scored: dict, normalized: dict, spots_by_slug: dict,
     head_js = HEAD_JS % {"view": STORE_VIEW, "views": keys}
     tabs_js = TABS_JS % {"default": VIEW_DEFAULT, "view_key": STORE_VIEW, "dep_key": STORE_DEPARTMENT,
                          "windy_origin": WINDY_ORIGIN, "windy_retries": WINDY_RETRIES,
-                         "windy_settle_ms": WINDY_SETTLE_MS}
+                         "windy_settle_ms": WINDY_SETTLE_MS, "tz": UY_TZ.key}
 
     return f"""<!DOCTYPE html>
 <html lang="es" data-view="{VIEW_DEFAULT}">

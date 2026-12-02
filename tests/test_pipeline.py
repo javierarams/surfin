@@ -8,6 +8,7 @@ see scripts/setup.sh); they are skipped otherwise. They never open a browser.
 """
 
 import copy
+import datetime as dt
 import html as html_lib
 import importlib.util
 import json
@@ -322,6 +323,34 @@ class PanelTest(unittest.TestCase):
             self.assertEqual((query["detailLat"], query["detailLon"]), (["-34.89"], ["-56.1"]))
         other = html[html.index('id="st-canelones-313168"'):]
         self.assertNotIn('class="windy"', other[:other.index("</section>")])
+        self.assertNotIn('class="timeline"', block)
+
+    def test_windy_timeline_offers_the_station_hours_and_reloads_both_maps_at_one(self):
+        station = {"lat": -34.89, "lon": -56.1, "sunrise": "06:00", "sunset": "20:00", "days": [
+            {"date": "2026-10-20", "hours": [{"local": "09:00"}, {"local": "21:00"}]},
+            {"date": "2026-10-21", "hours": [{"local": "00:00"}]},
+            {"date": "2026-10-22", "hours": [{"local": "03:00"}]},
+        ]}
+        html = generate_html.render_html({"by_day": []}, {"stations": {"1911": station}},
+                                         self.spots_by_slug, "2026-10-20 06:00", 2)
+        block = html[html.index('id="st-montevideo-1911"'):]
+        block = block[:block.index("</section>")]
+        windy = block[block.index('<details class="windy">'):]
+        self.assertLess(windy.index('<div class="timeline"'), windy.index('<div class="maps">'))
+        self.assertIn('<button type="button" class="timeline-now" aria-pressed="true">Ahora</button>', windy)
+        self.assertIn('Hora de los mapas: <strong aria-live="polite">ahora</strong>', windy)
+
+        def utc(day: int, hour: int) -> str:
+            return str(int(dt.datetime(2026, 10, day, hour, tzinfo=dt.timezone.utc).timestamp()))
+
+        self.assertEqual(re.findall(r'data-day="([^"]*)" data-t="([^"]*)">([^<]*)<', windy), [
+            ("Martes 20/10", f"{utc(20, 12)} {utc(21, 0)}", "Ma 20"),
+            ("Miércoles 21/10", utc(21, 3), "Mi 21"),
+        ])
+        self.assertIn("url += '&calendar=in&forecast=' + ((frame.windyTime - Date.now()) / 36e5)", html)
+        self.assertIn("timeZone: 'America/Montevideo'", html)
+        self.assertIn("frame.windyTries = 0;\n        windyLoad(frame);", html)
+        self.assertIn("frame.windyTries = tries + 1;\n      windyLoad(frame);", html)
 
     def test_card_names_its_balneario_and_department(self):
         card = self.html[self.html.index('id="spot-bikini"'):]
