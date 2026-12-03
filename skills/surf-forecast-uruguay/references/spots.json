@@ -4,21 +4,18 @@
     "name": "Playa Pocitos",
     "region": "Montevideo",
     "balneario": "Pocitos",
-    "tipo_ola": "Beach Brake",
+    "tipo_ola": "Beach Break",
     "tamano": "0.5 mtr.",
     "fondo": "Arena",
     "crowd": "Bajo",
     "dificultad": "Baja",
     "viento_optimo": [
-      "O",
-      "SO",
-      "N",
-      "NO"
+      "S",
+      "SE"
     ],
     "swell_optimo": [
-      "SSE",
-      "E",
-      "ENE"
+      "S",
+      "SE"
     ],
     "windguru_id": "34552",
     "windguru_url": "https://www.windguru.cz/34552",
@@ -34,7 +31,7 @@
     "name": "Playa Buceo",
     "region": "Montevideo",
     "balneario": "Buceo",
-    "tipo_ola": "Beach Brake",
+    "tipo_ola": "Beach Break",
     "tamano": "0.5 mtr.",
     "fondo": "Arena",
     "crowd": "Bajo",
@@ -63,7 +60,7 @@
     "name": "La Pantalla",
     "region": "Montevideo",
     "balneario": "Malvín",
-    "tipo_ola": "Beach Brake",
+    "tipo_ola": "Beach Break",
     "tamano": "0.5 mtr.",
     "fondo": "Arena",
     "crowd": "Bajo",
@@ -92,20 +89,18 @@
     "name": "Playa Honda",
     "region": "Montevideo",
     "balneario": "Malvín",
-    "tipo_ola": "Beach Brake",
+    "tipo_ola": "Beach Break",
     "tamano": "0.5 mtr.",
     "fondo": "Arena",
     "crowd": "Bajo",
     "dificultad": "Baja",
     "viento_optimo": [
-      "O",
-      "SO",
-      "N",
-      "NO"
+      "S",
+      "SE"
     ],
     "swell_optimo": [
-      "SSE",
-      "E"
+      "S",
+      "SE"
     ],
     "windguru_id": "1911",
     "windguru_url": "https://www.windguru.cz/1911",
@@ -121,7 +116,7 @@
     "name": "Playa Carrasco",
     "region": "Montevideo",
     "balneario": "Carrasco",
-    "tipo_ola": "Beach Brake",
+    "tipo_ola": "Beach Break",
     "tamano": "0.5 mtr.",
     "fondo": "Arena",
     "crowd": "Bajo",
@@ -176,14 +171,16 @@
     "name": "Arroyo Pando",
     "region": "Costa de Oro",
     "balneario": "Neptunia",
-    "tipo_ola": "Beach Brake",
+    "tipo_ola": "Beach Break",
     "tamano": "0.5 mtr.",
     "fondo": "Arena",
     "crowd": "Bajo",
     "dificultad": "Baja",
     "viento_optimo": [
-      "NO",
-      "NE"
+      "O",
+      "SO",
+      "N",
+      "NO"
     ],
     "swell_optimo": [
       "S",
@@ -203,7 +200,7 @@
     "name": "Atlántida",
     "region": "Costa de Oro",
     "balneario": "Atlántida",
-    "tipo_ola": "Beach Brake",
+    "tipo_ola": "Beach Break",
     "tamano": "0.5-1.5 mtr.",
     "fondo": "Arena",
     "crowd": "Alto (ene/feb)",
@@ -231,7 +228,7 @@
     "name": "Parque del Plata",
     "region": "Costa de Oro",
     "balneario": "Parque del Plata",
-    "tipo_ola": "Beach Brake",
+    "tipo_ola": "Beach Break",
     "tamano": "0.5 mtr.",
     "fondo": "Arena",
     "crowd": "Bajo",
@@ -485,8 +482,10 @@
     "crowd": "Medio",
     "dificultad": "Alta",
     "viento_optimo": [
-      "N",
-      "NO"
+      "S",
+      "SO",
+      "O",
+      "ONO"
     ],
     "swell_optimo": [
       "E",
@@ -603,8 +602,7 @@
       "ENE"
     ],
     "swell_optimo": [
-      "E",
-      "ESE",
+      "S",
       "SE"
     ],
     "windguru_id": "405896",
@@ -713,12 +711,11 @@
     "crowd": "Alto (verano)",
     "dificultad": "Media/Alta",
     "viento_optimo": [
-      "S",
-      "SO",
-      "O",
-      "ONO"
+      "N",
+      "NO"
     ],
     "swell_optimo": [
+      "S",
       "SE",
       "ESE"
     ],
@@ -828,13 +825,11 @@
     "dificultad": "Media/Alta",
     "viento_optimo": [
       "N",
-      "ENE",
-      "E"
+      "ENE"
     ],
     "swell_optimo": [
       "S",
-      "SSE",
-      "ESE"
+      "SSE"
     ],
     "windguru_id": "333480",
     "windguru_url": "https://www.windguru.cz/333480",
