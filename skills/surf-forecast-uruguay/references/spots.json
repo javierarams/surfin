@@ -10,12 +10,15 @@
     "crowd": "Bajo",
     "dificultad": "Baja",
     "viento_optimo": [
-      "S",
-      "SE"
+      "O",
+      "SO",
+      "N",
+      "NO"
     ],
     "swell_optimo": [
-      "S",
-      "SE"
+      "SSE",
+      "E",
+      "ENE"
     ],
     "windguru_id": "34552",
     "windguru_url": "https://www.windguru.cz/34552",
@@ -95,12 +98,14 @@
     "crowd": "Bajo",
     "dificultad": "Baja",
     "viento_optimo": [
-      "S",
-      "SE"
+      "O",
+      "SO",
+      "N",
+      "NO"
     ],
     "swell_optimo": [
-      "S",
-      "SE"
+      "SSE",
+      "E"
     ],
     "windguru_id": "1911",
     "windguru_url": "https://www.windguru.cz/1911",
@@ -177,10 +182,8 @@
     "crowd": "Bajo",
     "dificultad": "Baja",
     "viento_optimo": [
-      "O",
-      "SO",
-      "N",
-      "NO"
+      "NO",
+      "NE"
     ],
     "swell_optimo": [
       "S",
@@ -482,10 +485,8 @@
     "crowd": "Medio",
     "dificultad": "Alta",
     "viento_optimo": [
-      "S",
-      "SO",
-      "O",
-      "ONO"
+      "N",
+      "NO"
     ],
     "swell_optimo": [
       "E",
@@ -602,7 +603,8 @@
       "ENE"
     ],
     "swell_optimo": [
-      "S",
+      "E",
+      "ESE",
       "SE"
     ],
     "windguru_id": "405896",
@@ -825,11 +827,13 @@
     "dificultad": "Media/Alta",
     "viento_optimo": [
       "N",
-      "ENE"
+      "ENE",
+      "E"
     ],
     "swell_optimo": [
       "S",
-      "SSE"
+      "SSE",
+      "ESE"
     ],
     "windguru_id": "333480",
     "windguru_url": "https://www.windguru.cz/333480",
