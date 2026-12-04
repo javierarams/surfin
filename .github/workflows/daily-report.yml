@@ -4,7 +4,7 @@ on:
   schedule:
     # Hourly on purpose: GitHub starts this repository's scheduled runs hours late and may drop
     # them. Only the first run from 05:30 Uruguay time builds; see .github/scripts/report_due.py.
-    - cron: "41 * * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       if_due:

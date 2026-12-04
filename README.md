@@ -20,7 +20,7 @@ that folder (Pages source: "Deploy from a branch", branch `main`, folder `/docs`
 
 The workflow `.github/workflows/daily-report.yml` regenerates it every day from 5:30 Uruguay time.
 GitHub starts this repository's scheduled runs hours late (4 to 12 hours in Oct-Nov 2026) and may
-drop one, so the workflow is scheduled every hour (cron `41 * * * *`) and each run first asks
+drop one, so the workflow is scheduled every hour (cron `23 * * * *`) and each run first asks
 `.github/scripts/report_due.py` whether the day's report is due: it is from 05:30 Uruguay time
 until the `docs/index.html` on `main` says it was generated at or after 05:30 that day. The first run past
 that time builds; the others stop after that check, and a failed build is retried by the next run.
