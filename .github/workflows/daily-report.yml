@@ -2,9 +2,11 @@ name: Daily report
 
 on:
   schedule:
-    # Hourly on purpose: GitHub starts this repository's scheduled runs hours late and may drop
-    # them. Only the first run from 05:30 Uruguay time builds; see .github/scripts/report_due.py.
-    - cron: "23 * * * *"
+    # GitHub creates only a few of the scheduled runs, hours late, so the morning gets one every
+    # 10 minutes and the rest of the day one an hour. Only the first run from 05:30 Uruguay time
+    # builds; see .github/scripts/report_due.py.
+    - cron: "3,13,23,33,43,53 8-14 * * *"
+    - cron: "23 0-7,15-23 * * *"
   workflow_dispatch:
     inputs:
       if_due:
