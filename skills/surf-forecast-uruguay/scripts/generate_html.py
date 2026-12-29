@@ -15,7 +15,8 @@ Windguru-style table, drawn once, with the scored slots marked, followed by a
 fold-out pair of Windy maps, waves and wind, at the station's point, under a timeline of
 every hour from 05:00 to 20:00 of the station's forecast days that moves both maps to the
 hour picked. A station read by several spots is labelled as shared and names them all,
-including spots of other departments.
+including spots of other departments. A second row under the tabs, "Todos" and
+each balneario of the open department, narrows its ranking and cards to one balneario.
 
 Tokens-saving design: this script does NOT echo any data to stdout besides the
 HTML itself. The caller (run_surf_html.sh) only needs to read the file path —
@@ -33,6 +34,7 @@ import json
 import math
 import os
 import sys
+import unicodedata
 from typing import Any
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
@@ -229,6 +231,18 @@ def department_id(department: str) -> str:
     return department.lower()
 
 
+def balneario_id(balneario: str) -> str:
+    """URL-safe id of a balneario: "Malvín" -> "malvin", "La Paloma" -> "la-paloma"."""
+    plain = unicodedata.normalize("NFKD", balneario).encode("ascii", "ignore").decode()
+    return "-".join("".join(c if c.isalnum() else " " for c in plain.lower()).split())
+
+
+def balnearios_of(spots: list[dict]) -> list[str]:
+    """The balnearios of the given spots, each once, sorted the Spanish way (accents ignored)."""
+    names = {s["balneario"] for s in spots if s.get("balneario")}
+    return sorted(names, key=lambda n: (balneario_id(n), n))
+
+
 def station_of(spot: dict) -> str:
     return str(spot.get("windguru_id") or "")
 
@@ -378,6 +392,18 @@ html:not([data-view="semana"]) [data-v="semana"] { display: none; }
 .views button[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft);
   box-shadow: inset 0 0 0 1.5px var(--accent); }
 .views button[aria-pressed="true"] small { color: var(--accent-text); }
+.bal-row:empty { display: none; }
+.balnearios { display: flex; gap: 6px; margin-top: 8px; overflow-x: auto; scrollbar-width: none;
+              -webkit-overflow-scrolling: touch; }
+.balnearios::-webkit-scrollbar { display: none; }
+.balnearios[hidden] { display: none; }
+.balnearios button { appearance: none; font: inherit; font-size: 13px; font-weight: 600; flex: none;
+  color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+  padding: 5px 12px; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s; }
+.balnearios button:hover { color: var(--text); background: var(--surface-2); }
+.balnearios button[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft);
+  border-color: var(--accent); }
+.ranking li[hidden], .spot[hidden], .station[hidden] { display: none; }
 .tab-score { font-size: 12px; font-weight: 700; color: #fff; background: var(--c, #64748b);
              border-radius: 999px; padding: 1px 8px; min-width: 30px; text-align: center;
              box-shadow: 0 0 0 1.5px rgba(255,255,255,.7); }
@@ -421,7 +447,7 @@ main.wrap { padding-top: 20px; padding-bottom: 40px; }
 
 /* station group */
 .station { background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
-           box-shadow: var(--shadow); margin-bottom: 28px; overflow: hidden; scroll-margin-top: 140px; }
+           box-shadow: var(--shadow); margin-bottom: 28px; overflow: hidden; scroll-margin-top: 180px; }
 .station-head { padding: 18px 20px 14px; display: flex; flex-wrap: wrap; gap: 8px 16px;
                 align-items: start; justify-content: space-between; border-bottom: 1px solid var(--border); }
 .station-head .kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px;
@@ -444,7 +470,7 @@ main.wrap { padding-top: 20px; padding-bottom: 40px; }
 
 /* spot card */
 .spot { background: var(--surface-2); border-radius: var(--radius); border: 1px solid var(--border);
-        padding: 16px 16px 16px 20px; scroll-margin-top: 140px; display: flex; flex-direction: column;
+        padding: 16px 16px 16px 20px; scroll-margin-top: 180px; display: flex; flex-direction: column;
         box-shadow: inset 4px 0 0 var(--edge, var(--border-strong)); transition: box-shadow .2s, border-color .2s; }
 html[data-view="hoy"] .spot { --edge: var(--e-hoy); }
 html[data-view="manana"] .spot { --edge: var(--e-manana); }
@@ -635,6 +661,8 @@ footer .legend .pill { margin-right: 4px; }
   .tabs-bar { padding: 8px 0; }
   .tabs { width: 100%; gap: 2px; }
   .bar-row { gap: 6px; }
+  .balnearios { margin: 6px -16px 0; padding: 0 16px; gap: 4px; }
+  .balnearios button { font-size: 12px; padding: 4px 10px; }
   .views { width: 100%; padding: 3px; }
   .views button { flex: 1 1 0; flex-direction: row; justify-content: center; gap: 6px;
                   font-size: 13px; padding: 5px 4px; }
@@ -944,7 +972,8 @@ def render_spot(spot: dict, summaries: dict, views: list[dict], dates: list[str]
                     f'<span aria-hidden="true"> ↗</span></a></p>')
 
     return (
-        f'<article class="spot" id="{esc(spot_anchor(spot))}"{style}{orders}>'
+        f'<article class="spot" id="{esc(spot_anchor(spot))}"'
+        f' data-b="{balneario_id(spot.get("balneario") or "")}"{style}{orders}>'
         f'<div class="spot-top"><div><h4>{esc(spot_name(spot))}</h4>'
         f'<p class="place">{PIN_ICON}<span>{esc(spot_place(spot))}</span></p>'
         f'<p class="meta">{meta_html}</p>{stars}</div>'
@@ -1153,7 +1182,7 @@ def render_department_panel(department: str, spots: list[dict], summaries: dict,
             if score is not None:
                 day = f'{day_short(summ["best_day"])} ' if len(view["dates"]) > 1 else ""
                 detail.append(f'{day}{slot_name(summ["best"])}')
-            items.append(f'<li><a href="#{esc(spot_anchor(s))}">{pill}'
+            items.append(f'<li data-b="{balneario_id(s.get("balneario") or "")}"><a href="#{esc(spot_anchor(s))}">{pill}'
                          f'<span class="name"><span>{esc(spot_name(s))}</span>'
                          f'<span class="where">{" · ".join(x for x in detail if x)}</span></span></a></li>')
         lists.append(f'<ol data-v="{key}">{"".join(items)}</ol>')
@@ -1186,6 +1215,20 @@ def render_tab(department: str, bests: dict[str, int | None], selected: bool) ->
     )
 
 
+def render_balnearios(department: str, spots: list[dict], selected: bool) -> str:
+    """Second row of the tab bar: "Todos" and each balneario of the department."""
+    names = balnearios_of(spots)
+    if not names:
+        return ""
+    dep_id = department_id(department)
+    buttons = ['<button type="button" data-bal-btn="" aria-pressed="true">Todos</button>']
+    buttons += [f'<button type="button" data-bal-btn="{balneario_id(n)}" aria-pressed="false">'
+                f'{esc(n)}</button>' for n in names]
+    hidden = "" if selected else " hidden"
+    return (f'<div class="balnearios" role="group" id="bal-{dep_id}" '
+            f'aria-label="Balnearios de {esc(department)}"{hidden}>{"".join(buttons)}</div>')
+
+
 def render_view_switch(views: list[dict]) -> str:
     buttons = "".join(
         f'<button type="button" data-view-btn="{v["key"]}" '
@@ -1196,6 +1239,7 @@ def render_view_switch(views: list[dict]) -> str:
 
 STORE_VIEW = "surf-uy:vista"
 STORE_DEPARTMENT = "surf-uy:departamento"
+STORE_BALNEARIO = "surf-uy:balneario"
 
 HEAD_JS = """
 try {
@@ -1213,9 +1257,13 @@ TABS_JS = """
   var bar = document.querySelector('.tabs-bar');
   function store(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
   function stored(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+  var balneario = '';
+  var urlBal = new URLSearchParams(location.search).get('balneario');
   function writeUrl(hash) {
     var params = new URLSearchParams(location.search);
     params.set('vista', root.getAttribute('data-view'));
+    if (balneario) params.set('balneario', balneario);
+    else params.delete('balneario');
     var url = location.pathname + '?' + params.toString() + (hash === undefined ? location.hash : hash);
     try { history.replaceState(null, '', url); } catch (e) {}
   }
@@ -1236,18 +1284,56 @@ TABS_JS = """
     if (save) store('%(view_key)s', view);
     writeUrl();
   }
-  function select(tab, focus, keepHash) {
+  function scrollToBar() {
+    var top = document.querySelector('.hero').offsetHeight;
+    if (window.scrollY > top) window.scrollTo(0, top);
+  }
+  /* Shows only the spots of one balneario of the tab's department in its ranking and
+     cards, and hides the station blocks left without a card; '' (or an id the department
+     does not have) is "Todos". */
+  function setBalneario(tab, id) {
+    var row = document.getElementById('bal-' + tab.id.slice(4));
+    var btns = row ? Array.prototype.slice.call(row.querySelectorAll('[data-bal-btn]')) : [];
+    var ids = btns.map(function (b) { return b.getAttribute('data-bal-btn'); });
+    if (!id || ids.indexOf(id) < 0) id = '';
+    btns.forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-bal-btn') === id ? 'true' : 'false');
+    });
+    var on = btns[ids.indexOf(id)];
+    if (on) {
+      var x = on.offsetLeft - row.offsetLeft;
+      if (x < row.scrollLeft || x + on.offsetWidth > row.scrollLeft + row.clientWidth) {
+        row.scrollLeft = x - 16;
+      }
+    }
+    var panel = document.getElementById(tab.getAttribute('aria-controls'));
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-b]'), function (el) {
+      el.hidden = !!id && el.getAttribute('data-b') !== id;
+    });
+    Array.prototype.forEach.call(panel.querySelectorAll('.station'), function (st) {
+      st.hidden = !st.querySelector('.spot:not([hidden])');
+    });
+    balneario = id;
+    store('%(bal_key)s', id);
+  }
+  function select(tab, focus, keepHash, bal) {
     tabs.forEach(function (t) {
       var on = t === tab;
+      var row = document.getElementById('bal-' + t.id.slice(4));
       t.setAttribute('aria-selected', on ? 'true' : 'false');
       t.tabIndex = on ? 0 : -1;
       document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      if (row) row.hidden = !on;
     });
     if (focus) tab.focus();
-    var top = document.querySelector('.hero').offsetHeight;
-    if (window.scrollY > top) window.scrollTo(0, top);
+    scrollToBar();
     store('%(dep_key)s', tab.id.slice(4));
+    setBalneario(tab, bal);
     if (!keepHash) writeUrl('#' + tab.id.slice(4));
+    else writeUrl();
+  }
+  function currentTab() {
+    return tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0];
   }
   tabs.forEach(function (tab, i) {
     tab.addEventListener('click', function () { select(tab, false); });
@@ -1261,30 +1347,45 @@ TABS_JS = """
   viewBtns.forEach(function (b) {
     b.addEventListener('click', function () { setView(b.getAttribute('data-view-btn'), true); });
   });
-  function fromHash() {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-bal-btn]'), function (b) {
+    b.addEventListener('click', function () {
+      setBalneario(currentTab(), b.getAttribute('data-bal-btn'));
+      scrollToBar();
+      writeUrl();
+    });
+  });
+  /* bal: the balneario to show, or undefined to keep the current one in the open tab
+     (another tab opens on "Todos"). A link to a spot the balneario hides shows "Todos". */
+  function fromHash(bal) {
     var id = decodeURIComponent(location.hash.slice(1));
     if (!id) return false;
     var tab = document.getElementById('tab-' + id);
-    if (tabs.indexOf(tab) >= 0) { select(tab, false); return true; }
+    if (tabs.indexOf(tab) >= 0) { select(tab, false, false, bal); return true; }
     var target = document.getElementById(id);
     var panel = target && target.closest('[role="tabpanel"]');
     if (!panel) return false;
     var owner = document.getElementById(panel.getAttribute('aria-labelledby'));
-    if (panel.hidden) select(owner, false, true);
-    else store('%(dep_key)s', owner.id.slice(4));
+    if (panel.hidden) select(owner, false, true, bal);
+    else {
+      store('%(dep_key)s', owner.id.slice(4));
+      if (bal !== undefined) setBalneario(owner, bal);
+    }
+    if (target.closest('[hidden]')) setBalneario(owner, '');
+    writeUrl();
     target.scrollIntoView();
     return true;
   }
-  window.addEventListener('hashchange', fromHash);
+  window.addEventListener('hashchange', function () { fromHash(); });
   window.addEventListener('scroll', function () {
     bar.style.borderBottomColor = window.scrollY > document.querySelector('.hero').offsetHeight
       ? 'var(--border)' : 'transparent';
   }, {passive: true});
   var urlView = new URLSearchParams(location.search).get('vista');
   setView(views.indexOf(urlView) >= 0 ? urlView : stored('%(view_key)s'), views.indexOf(urlView) >= 0);
-  if (!fromHash()) {
+  var startBal = urlBal !== null ? urlBal : stored('%(bal_key)s') || '';
+  if (!fromHash(startBal)) {
     var saved = document.getElementById('tab-' + stored('%(dep_key)s'));
-    select(tabs.indexOf(saved) >= 0 ? saved : tabs[0], false);
+    select(tabs.indexOf(saved) >= 0 ? saved : tabs[0], false, false, startBal);
   }
   /* The embed reads calendar=in&forecast=<hours> once, at start-up, as hours from its own
      load time, so a picked hour is turned into an offset each time a map loads. */
@@ -1404,7 +1505,7 @@ def render_html(scored: dict, normalized: dict, spots_by_slug: dict,
     for spot in spots_by_slug.values():
         users_by_station.setdefault(station_of(spot), []).append(spot)
 
-    tabs, panels = [], []
+    tabs, panels, rows = [], [], []
     for i, dep in enumerate(DEPARTMENTS):
         spots = [s for s in spots_by_slug.values() if department_of(s) == dep]
         summaries = {v["key"]: summarize_spots(by_department[dep], v["dates"]) for v in views}
@@ -1412,12 +1513,14 @@ def render_html(scored: dict, normalized: dict, spots_by_slug: dict,
                            if v is not None), default=None)
                  for key, summ in summaries.items()}
         tabs.append(render_tab(dep, bests, i == 0))
+        rows.append(render_balnearios(dep, spots, i == 0))
         panels.append(render_department_panel(dep, spots, summaries, normalized, views, dates,
                                               users_by_station, days_count, i == 0))
 
     keys = json.dumps([v["key"] for v in views])
     head_js = HEAD_JS % {"view": STORE_VIEW, "views": keys}
     tabs_js = TABS_JS % {"default": VIEW_DEFAULT, "view_key": STORE_VIEW, "dep_key": STORE_DEPARTMENT,
+                         "bal_key": STORE_BALNEARIO,
                          "windy_origin": WINDY_ORIGIN, "windy_retries": WINDY_RETRIES,
                          "windy_settle_ms": WINDY_SETTLE_MS, "tz": UY_TZ.key}
 
@@ -1449,6 +1552,7 @@ def render_html(scored: dict, normalized: dict, spots_by_slug: dict,
 </header>
 <div class="tabs-bar">
   <div class="wrap bar-row"><div class="tabs" role="tablist" aria-label="Departamentos">{"".join(tabs)}</div>{render_view_switch(views)}</div>
+  <div class="wrap bal-row">{"".join(rows)}</div>
 </div>
 <main class="wrap">
   {"".join(panels)}

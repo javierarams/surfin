@@ -393,6 +393,42 @@ class PanelTest(unittest.TestCase):
         self.assertIn("'surf-uy:vista'", self.html)
         self.assertIn("'surf-uy:departamento'", self.html)
 
+    def test_balneario_row_lists_the_department_balnearios_sorted_with_todos_first(self):
+        row = self.html[self.html.index('id="bal-rocha"'):]
+        row = row[:row.index("</div>")]
+        self.assertIn('aria-label="Balnearios de Rocha" hidden', row)
+        self.assertEqual(re.findall(r'data-bal-btn="([^"]*)"', row),
+                         ["", "cabo-polonio", "la-paloma", "la-pedrera", "punta-del-diablo",
+                          "santa-teresa"])
+        self.assertIn('data-bal-btn="" aria-pressed="true">Todos</button>', row)
+        self.assertNotIn('aria-pressed="true">La Paloma', row)
+        montevideo = self.html[self.html.index('id="bal-montevideo"'):]
+        montevideo = montevideo[:montevideo.index("</div>")]
+        self.assertNotIn("hidden", montevideo)
+        self.assertIn('data-bal-btn="malvin" aria-pressed="false">Malvín</button>', montevideo)
+        self.assertEqual(self.html.count('class="balnearios"'), 4)
+
+    def test_ranking_items_and_cards_carry_their_balneario(self):
+        rocha = self.panel("rocha")
+        paloma = [s["slug"] for s in self.spots_by_slug.values() if s["balneario"] == "La Paloma"]
+        self.assertTrue(paloma)
+        for slug in paloma:
+            self.assertIn(f'<article class="spot" id="spot-{slug}" data-b="la-paloma"', rocha)
+            self.assertIn(f'<li data-b="la-paloma"><a href="#spot-{slug}">', rocha)
+        self.assertEqual(rocha.count('data-b="la-paloma"'), len(paloma) * 4)  # 3 rankings + card
+
+    def test_selected_balneario_is_kept_in_url_and_storage(self):
+        self.assertIn("params.set('balneario', balneario)", self.html)
+        self.assertIn("params.delete('balneario')", self.html)
+        self.assertIn("'surf-uy:balneario'", self.html)
+
+    def test_balneario_id(self):
+        self.assertEqual(generate_html.balneario_id("La Paloma"), "la-paloma")
+        self.assertEqual(generate_html.balneario_id("Santa Lucía del Este"), "santa-lucia-del-este")
+        self.assertEqual(generate_html.balnearios_of(
+            [{"balneario": "Solís"}, {"balneario": "La Barra"}, {"balneario": "Solís"}, {}]),
+            ["La Barra", "Solís"])
+
 
 class SpotsTest(unittest.TestCase):
     def test_lineup_urls_point_at_lineup_spot_pages(self):
