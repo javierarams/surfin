@@ -513,9 +513,11 @@ class PanelTest(unittest.TestCase):
         row = self.html[self.html.index('id="bal-rocha"'):]
         row = row[:row.index("</div>")]
         self.assertIn('aria-label="Balnearios de Rocha" hidden', row)
+        rocha = sorted({s["balneario"] for s in self.spots_by_slug.values()
+                        if s["region"] == "Rocha"})
+        self.assertIn("La Paloma", rocha)
         self.assertEqual(re.findall(r'data-bal-btn="([^"]*)"', row),
-                         ["", "cabo-polonio", "la-paloma", "la-pedrera", "punta-del-diablo",
-                          "santa-teresa"])
+                         [""] + [generate_html.balneario_id(b) for b in rocha])
         self.assertIn('data-bal-btn="" aria-pressed="true">Todos</button>', row)
         self.assertNotIn('aria-pressed="true">La Paloma', row)
         montevideo = self.html[self.html.index('id="bal-montevideo"'):]
