@@ -239,6 +239,23 @@ class WaveStationTest(unittest.TestCase):
         self.assertNotIn("el puntaje solo usa el viento", atlantida)
         self.assertIn('href="https://www.windguru.cz/259217"', atlantida)
 
+    def test_station_chart_shows_the_wave_stations_waves_and_its_own_wind(self):
+        _, html = report(spots_for("313168", "259217"))
+
+        def rows(station_id: str) -> dict[str, list[str]]:
+            section = html[html.index(f'id="st-canelones-{station_id}"'):]
+            section = section[:section.index("</section>")]
+            body = section[section.index('<table class="wg">'):]
+            body = body[body.index("<tbody>"):body.index("</tbody>")]
+            return {re.sub(r"<[^>]+>", "", m.group(1)): re.findall(r"<td[^>]*>(.*?)</td>", m.group(2))
+                    for m in re.finditer(r'<tr><th scope="row" class="lbl">(.*?)</th>(.*?)</tr>', body)}
+
+        atlantida, waves = rows("259217"), rows("313168")
+        for label in ("Olam", "Períodos", "Dir. ola"):
+            self.assertEqual(atlantida[label], waves[label], label)
+            self.assertTrue(any(atlantida[label]), label)
+        self.assertNotEqual(atlantida["Vientokt"], waves["Vientokt"])
+
     def test_wind_still_comes_from_the_spots_own_station(self):
         scored, _ = report(spots_for("313168", "259217"))
         without, _ = report(spots_for("313168", "259217", wave_station=None))
@@ -286,7 +303,8 @@ class EndToEndTest(unittest.TestCase):
         self.assertIn("Arroyo Pando", html)
         self.assertIn("Windguru: Desemb. Arroyo Pando (Canelones) (GFS 13 km + GFS-Wave 25 km)",
                       html)
-        self.assertIn("sin oleaje en Windguru", html)
+        self.assertIn("Windguru: Brava, Atlántida, Costa de Oro "
+                      "(GFS 13 km; olas: GFS-Wave 25 km de id 313168) · id 259217", html)
         self.assertIn("Esta estación no publica oleaje: las olas salen de", html)
         self.assertRegex(html, r"Generado: \d{4}-\d{2}-\d{2} \d{2}:\d{2} \(hora de Uruguay\)")
         self.assertIn('Fuente: <a href="https://www.windguru.cz"', html)

@@ -39,7 +39,7 @@ from typing import Any
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
-from score_spots import SLOTS, slot_of
+from score_spots import SLOTS, slot_of, with_waves_from
 
 
 CARDINALS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
@@ -1073,19 +1073,23 @@ def render_station(department: str, group: dict, normalized: dict, summaries: di
                   f'Compartida por {total} playas</span>')
     else:
         kicker = "Estación Windguru"
+    wave_sids = {str(s.get("wave_station") or "") for s in spots}
+    wave_sid = next(iter(wave_sids)) if len(wave_sids) == 1 else ""
+    wave_station = normalized.get("stations", {}).get(wave_sid) or {}
     if station.get("model_name"):
-        models = (f"{station['model_name']} + {station['wave_model_name']}"
-                  if station.get("wave_model_name") else
-                  f"{station['model_name']}, sin oleaje en Windguru")
+        if station.get("wave_model_name"):
+            models = f"{station['model_name']} + {station['wave_model_name']}"
+        elif wave_station.get("wave_model_name"):
+            models = (f"{station['model_name']}; olas: {wave_station['wave_model_name']} "
+                      f"de id {wave_sid}")
+        else:
+            models = f"{station['model_name']}, sin oleaje en Windguru"
         src = f"Windguru: {esc(name)} ({esc(models)}) · id {esc(sid)}"
     else:
         src = f"Windguru id {esc(sid)}"
     notice = ""
     if station and not station.get("wave_model_name"):
-        wave_sids = {str(s.get("wave_station") or "") for s in spots}
-        if len(wave_sids) == 1 and "" not in wave_sids:
-            wave_sid = wave_sids.pop()
-            wave_station = normalized.get("stations", {}).get(wave_sid) or {}
+        if wave_sid:
             wave_name = spots[0].get("wave_station_name") or wave_station.get("spotname") or wave_sid
             wave_url = (spots[0].get("wave_station_url") or wave_station.get("page_url")
                         or f"https://www.windguru.cz/{wave_sid}")
@@ -1110,6 +1114,10 @@ def render_station(department: str, group: dict, normalized: dict, summaries: di
         caption = (f"Pronóstico horario de la estación <strong>{esc(name)}</strong>, "
                    f"usada por {here[0]}. Hora de Uruguay.")
 
+    if wave_sid and not station.get("wave_model_name"):
+        wave_days = {d.get("date"): d for d in wave_station.get("days", [])}
+        station = {**station, "days": [with_waves_from(d, wave_days.get(d.get("date")))
+                                       for d in station.get("days", [])]}
     chart = (render_chart(station, days_count) if station.get("days") else
              f'<p class="empty">Sin datos horarios para la estación {esc(sid)}.</p>')
     orders = "".join(f' data-o-{k}="{v}"' for k, v in order["stations"][sid].items())
