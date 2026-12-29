@@ -35,9 +35,9 @@ bash scripts/run_surf_html.sh
 
 That single script does everything end-to-end:
 1. `scripts/setup.sh` makes sure a virtualenv with the pinned Playwright exists in `~/.cache/surf-forecast-uruguay/venv` (first run only: needs network, Python 3.10+, and Google Chrome or a one-time Chromium download).
-2. `scripts/fetch_windguru.py` reads every station in `references/spots.json` (each `windguru_id` and `zona_station`), one page at a time, 2 s apart, ads and trackers blocked. Each station is cached 90 min in `~/.cache/surf-forecast-uruguay/windguru/`, so a repeated run takes seconds; a cold run takes about 2 minutes.
+2. `scripts/fetch_windguru.py` reads every station in `references/spots.json` (each `windguru_id`, `zona_station` and `wave_station`), one page at a time, 2 s apart, ads and trackers blocked. Each station is cached 90 min in `~/.cache/surf-forecast-uruguay/windguru/`, so a repeated run takes seconds; a cold run takes about 2 minutes.
 3. Pairs the wind model hours (GFS 13 km) with the wave model Windguru shows next to it (GFS-Wave), in UY local time (UTC-3).
-4. Scores every spot against **its own station** (never a substitute), for every day **per slot**: mañana 06-12 and tarde 12-21, both cut to daylight (see "Scoring rules").
+4. Scores every spot against **its own station** (never a substitute; only a spot with a `wave_station` takes its waves from that station), for every day **per slot**: mañana 06-12 and tarde 12-21, both cut to daylight (see "Scoring rules").
 5. Builds a self-contained HTML page with **one tab per department**: Montevideo, Canelones (the `Costa de Oro` region in `spots.json`), Maldonado, Rocha. A period switch ranks everything by the best slot of **Hoy**, **Mañana** or the whole **Semana** (default); the chosen period goes in the link (`?vista=hoy|manana|semana`) and the department in the hash (`#rocha`), and both are remembered in `localStorage`. Each tab shows its department's best score for the period in the tab label and holds **every spot of the department**:
    - **Ranking:** all the department's spots by their best slot in the period, with their balneario, each linking to its card.
    - **One block per Windguru station:** the cards of the spots scored against it (balneario and department, best slot with its wind/swell and fit per component, a mañana/tarde score for each day, notes, link to the spot's page on Lineup when `lineup_url` is set) and the station's **Windguru-style hourly table**, drawn once (rows: wind/gusts/dir, ola/period/dir, temp, nubosidad, precip; columns: each hour for the next 7 days, with the scored slots marked). Under the table, a "Mapas de Windy" fold-out holds two Windy embeds, waves and wind, centered on the station's point at Windy's maximum zoom (11); they load only when the fold-out is opened, and a map whose embed reports a different layer than the one asked for (Windy's embed can settle on wind on a cold load) is reloaded, up to 3 times. Above the maps, a timeline of the station's forecast days ("Ahora", then one button per day and one per hour from 05:00 to 20:00 of the chosen day, in Uruguay time, the same hours every day whatever the Windguru step) reloads both maps at the hour picked, through the embed's `calendar=in&forecast=<hours from now>` URL parameters; hours already past are disabled. The embed only has 3-hourly data, so an hour in between shows the nearest step Windy has. A station read by several spots is marked "Compartida por N playas" and its table names every spot that uses it, including spots in another department. Cells are rounded like windguru.cz, so they can be compared with the site's "GFS 13 km" table one to one.
@@ -78,13 +78,13 @@ Per station we keep every forecast model the page loads and use:
 
 The site's top "WG" table blends several wind models inside the browser and is not downloaded as data, so we use GFS 13 km instead. Its per-layer cloud split (high / mid / low) and the "Windguru rating" stars are not used; we show total cloud cover and our own scoring (see "Scoring rules").
 
-Windguru has **no wave model** for nine stations: Playa Buceo (58328), Atlántida (259217), Punta Colorada (260718), the four Santa Teresa stations of Playa Grande, Playa del Barco, Cerro Chato and Las Achiras (330539, 330538, 330540, 330537), Valizas/Aguas Dulces (324350) and La Coronilla (326311). Those spots are scored on wind only, can never reach "surfable", and the report says "Windguru no publica oleaje para esta estación".
+Windguru has **no wave model** for nine stations: Playa Buceo (58328), Atlántida (259217), Punta Colorada (260718), the four Santa Teresa stations of Playa Grande, Playa del Barco, Cerro Chato and Las Achiras (330539, 330538, 330540, 330537), Valizas/Aguas Dulces (324350) and La Coronilla (326311). Atlántida sets `wave_station` to Parque del Plata (212902): its wind comes from 259217 and each hour's wave height, period and direction from 212902 at the same hour, so it is scored normally, and its station block says where the waves come from. The other spots are scored on wind only, can never reach "surfable", and the report says "Windguru no publica oleaje para esta estación".
 
 ---
 
 ## Windguru stations by zone
 
-Every spot is scored against its `windguru_id`. "Windguru spot" is the name the site shows for that id.
+Every spot is scored against its `windguru_id` (waves from its `wave_station` when it has one). "Windguru spot" is the name the site shows for that id.
 
 ### 📍 Montevideo
 | Windguru spot | ID | Waves | Spots |
@@ -98,7 +98,7 @@ Every spot is scored against its `windguru_id`. "Windguru spot" is the name the 
 |---|---|---|---|
 | Canelones - Santa Lucía del Este | 119294 | GFS-Wave 25 km | Santa Lucía del Este |
 | Desemb. Arroyo Pando (Canelones) | 313168 | GFS-Wave 25 km | Arroyo Pando |
-| Brava, Atlántida, Costa de Oro | 259217 | none on Windguru | Atlántida |
+| Brava, Atlántida, Costa de Oro | 259217 | none on Windguru (Atlántida uses 212902's) | Atlántida |
 | Parque del Plata - Solis Chico | 212902 | GFS-Wave 25 km | Parque del Plata |
 | Cuchilla Alta | 422330 | GFS-Wave 25 km | Cuchilla Alta; Balneario Argentino |
 | Desembocadura Solis | 32742 | GFS-Wave 25 km | Jaureguiberry; Solís |

@@ -41,10 +41,40 @@ def load_fixture() -> dict:
         return json.load(f)
 
 
-def spots_for(*ids: str) -> list[dict]:
+def spots_for(*ids: str, wave_station: str | None = "313168") -> list[dict]:
+    """Spots of these stations. The fixture has no Parque del Plata (212902), so a spot that
+    takes its waves from another station takes them from wave_station (None: no wave station)."""
     with open(SKILL / "references" / "spots.json") as f:
         spots = json.load(f)
-    return [s for s in spots if s["windguru_id"] in ids]
+    picked = [s for s in spots if s["windguru_id"] in ids]
+    for spot in picked:
+        if spot.get("wave_station"):
+            if wave_station:
+                spot["wave_station"] = wave_station
+            else:
+                for key in ("wave_station", "wave_station_name", "wave_station_url"):
+                    del spot[key]
+    return picked
+
+
+def report(spots: list[dict], raw: dict | None = None) -> tuple[subprocess.CompletedProcess, ...]:
+    """Run parse → score → HTML on the fixture (or raw); returns the score run and the HTML."""
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        (t / "raw.json").write_text(json.dumps(raw or load_fixture()))
+        (t / "spots.json").write_text(json.dumps(spots))
+        normalized = run("parse_windguru.py", str(t / "raw.json"))
+        assert normalized.returncode == 0, normalized.stderr
+        (t / "normalized.json").write_text(normalized.stdout)
+        scored = run("score_spots.py", str(t / "normalized.json"), str(t / "spots.json"),
+                     "--top", "0")
+        if scored.returncode != 0:
+            return scored, None
+        (t / "scored.json").write_text(scored.stdout)
+        html_run = run("generate_html.py", str(t / "scored.json"), str(t / "normalized.json"),
+                       str(t / "spots.json"), "--out", str(t / "out.html"))
+        assert html_run.returncode == 0, html_run.stderr
+        return scored, (t / "out.html").read_text(encoding="utf-8")
 
 
 def run(script: str, *args: str) -> subprocess.CompletedProcess:
@@ -166,6 +196,74 @@ class ScoreTest(unittest.TestCase):
         self.assertIn("atlantida: station 259217", res.stderr)
 
 
+class WaveStationTest(unittest.TestCase):
+    """Atlántida (259217) has no wave forecast on Windguru and takes its waves from wave_station."""
+
+    def test_atlantida_takes_its_waves_from_parque_del_plata(self):
+        with open(SKILL / "references" / "spots.json") as f:
+            atlantida = next(s for s in json.load(f) if s["slug"] == "atlantida")
+        self.assertEqual(atlantida["windguru_id"], "259217")
+        self.assertEqual(atlantida["wave_station"], "212902")
+        self.assertEqual(atlantida["wave_station_name"], "Parque del Plata")
+
+    def test_wind_from_own_station_and_waves_from_the_wave_station(self):
+        wind_day = {"date": "d", "hours": [
+            {"local": "09:00", "wind_kt": 8, "wind_dir": 0, "wind_card": "N",
+             "swell_m": None, "swell_period_s": None, "swell_dir": None, "swell_card": None},
+            {"local": "10:00", "wind_kt": 9, "wind_dir": 0, "wind_card": "N",
+             "swell_m": None, "swell_period_s": None, "swell_dir": None, "swell_card": None}]}
+        wave_day = {"hours": [
+            {"local": "09:00", "wind_kt": 30, "wind_dir": 180, "wind_card": "S",
+             "swell_m": 1.2, "swell_period_s": 11, "swell_dir": 90, "swell_card": "E"}]}
+        merged = score_spots.with_waves_from(wind_day, wave_day)["hours"]
+        self.assertEqual([h["wind_card"] for h in merged], ["N", "N"])
+        self.assertEqual([h["wind_kt"] for h in merged], [8, 9])
+        self.assertEqual((merged[0]["swell_m"], merged[0]["swell_card"]), (1.2, "E"))
+        self.assertIsNone(merged[1]["swell_m"])
+
+    def test_spot_is_scored_on_the_wave_stations_swell(self):
+        scored, html = report(spots_for("313168", "259217"))
+        self.assertEqual(scored.returncode, 0, scored.stderr)
+        rows = [r for d in json.loads(scored.stdout)["by_day"] for r in d["best"]
+                if r["slug"] == "atlantida"]
+        self.assertTrue(rows)
+        self.assertTrue(all(r["station_id"] == "259217" and r["wave_station_id"] == "313168"
+                            for r in rows))
+        self.assertTrue(any(r["components"]["wave"] or r["components"]["swell_dir"] for r in rows))
+        self.assertFalse(any("no publica oleaje" in r["swell"] for r in rows))
+        atlantida = html[html.index('id="st-canelones-259217"'):]
+        atlantida = atlantida[:atlantida.index("</section>")]
+        self.assertIn('Esta estación no publica oleaje: las olas salen de '
+                      '<a href="https://www.windguru.cz/212902" target="_blank" rel="noopener">'
+                      'Parque del Plata</a> (Windguru 313168).', atlantida)
+        self.assertNotIn("el puntaje solo usa el viento", atlantida)
+        self.assertIn('href="https://www.windguru.cz/259217"', atlantida)
+
+    def test_wind_still_comes_from_the_spots_own_station(self):
+        scored, _ = report(spots_for("313168", "259217"))
+        without, _ = report(spots_for("313168", "259217", wave_station=None))
+        def winds(out):
+            return [(d["date"], key, slot["wind"]) for d in json.loads(out.stdout)["by_day"]
+                    for r in d["best"] if r["slug"] == "atlantida"
+                    for key, slot in r["slots"].items()]
+        self.assertEqual(winds(scored), winds(without))
+
+    def test_without_wave_station_the_spot_is_scored_on_wind_only(self):
+        scored, html = report(spots_for("313168", "259217", wave_station=None))
+        rows = [r for d in json.loads(scored.stdout)["by_day"] for r in d["best"]
+                if r["slug"] == "atlantida"]
+        self.assertTrue(all(r["components"]["wave"] == 0 and r["components"]["swell_dir"] == 0
+                            for r in rows))
+        self.assertTrue(all(r["swell"] == "Windguru no publica oleaje para esta estación"
+                            for r in rows))
+        self.assertIn("el puntaje solo usa el viento", html)
+
+    def test_missing_wave_station_fails_naming_it(self):
+        scored, _ = report(spots_for("313168", "259217", wave_station="212902"))
+        self.assertEqual(scored.returncode, 1)
+        self.assertIn("atlantida: wave station 212902", scored.stderr)
+
+
 class EndToEndTest(unittest.TestCase):
     def test_report_from_captured_windguru_data(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -189,7 +287,7 @@ class EndToEndTest(unittest.TestCase):
         self.assertIn("Windguru: Desemb. Arroyo Pando (Canelones) (GFS 13 km + GFS-Wave 25 km)",
                       html)
         self.assertIn("sin oleaje en Windguru", html)
-        self.assertIn("Windguru no publica oleaje para esta estación", html)
+        self.assertIn("Esta estación no publica oleaje: las olas salen de", html)
         self.assertRegex(html, r"Generado: \d{4}-\d{2}-\d{2} \d{2}:\d{2} \(hora de Uruguay\)")
         self.assertIn('Fuente: <a href="https://www.windguru.cz"', html)
         self.assertEqual(re.findall(r'role="tab" id="tab-(\w+)"', html),
@@ -535,6 +633,7 @@ class CaptureTest(unittest.TestCase):
         ids, labels = fetch_windguru.stations_from_spots(SKILL / "references" / "spots.json")
         self.assertEqual(len(ids), len(set(ids)))
         self.assertIn("Playa Los Botes", labels["37673"])
+        self.assertIn("Parque del Plata", labels["212902"])
 
 
 if __name__ == "__main__":

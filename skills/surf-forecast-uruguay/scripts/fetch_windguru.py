@@ -267,14 +267,16 @@ def stations_from_spots(path: Path) -> tuple[list[str], dict[str, str]]:
     ids: list[str] = []
     users: dict[str, list[str]] = {}
     for spot in spots:
-        for key in ("windguru_id", "zona_station"):
+        for key in ("windguru_id", "zona_station", "wave_station"):
             sid = str(spot.get(key) or "")
             if not sid:
                 continue
             if sid not in users:
                 ids.append(sid)
                 users[sid] = []
-            name = spot.get("name") if key == "windguru_id" else spot.get("zona_station_name")
+            name = {"windguru_id": spot.get("name"),
+                    "zona_station": spot.get("zona_station_name"),
+                    "wave_station": spot.get("wave_station_name")}[key]
             if name and name not in users[sid]:
                 users[sid].append(name)
     return ids, {sid: ", ".join(names) for sid, names in users.items() if names}
@@ -362,7 +364,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("ids", nargs="*", help="Windguru spot ids (the number in windguru.cz/<id>)")
     ap.add_argument("--spots", type=Path,
-                    help="Also read every windguru_id and zona_station in this spots.json")
+                    help="Also read every windguru_id, zona_station and wave_station in this spots.json")
     ap.add_argument("--wind-model", default="3",
                     help="id_model for wind (default: 3, GFS 13 km); its paired wave model "
                          "is read too")
