@@ -16,9 +16,9 @@
 # Steps:
 #   1. setup.sh: virtualenv with the pinned Playwright (first run only).
 #   2. fetch_windguru.py: opens windguru.cz/<id> in headless Chrome for every
-#      windguru_id and zona_station in spots.json and keeps the forecast JSON the
-#      page downloads: the wind model plus the wave model Windguru pairs with it
-#      (cached 90 min per station, one page at a time).
+#      windguru_id, zona_station and wave_station in spots.json and keeps the
+#      forecast JSON the page downloads: the wind model plus the wave model
+#      Windguru pairs with it (cached 90 min per station, one page at a time).
 #   3. parse_windguru.py: pairs wind model and wave model hours, UY local time.
 #   4. score_spots.py: scores every spot against its own station, per day and
 #      slot (mañana 06-12, tarde 12-21, daylight only).

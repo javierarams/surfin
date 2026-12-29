@@ -42,8 +42,11 @@ Scoring (per spot, per hour):
 Threshold: slot score ≥ 50 AND the slot's max swell > 0.3 m
 Rating: ✅ good ≥70   ⚠️ mid 50–69   ❌ bad <50
 
-Every spot is scored against the station in its own windguru_id. If normalized.json has no
-forecast for one of them, the script names the spots and exits with status 1.
+Every spot is scored against the station in its own windguru_id. A spot whose station has no
+wave forecast may name another station in "wave_station": its hours then take the swell fields
+from that station's hour at the same local time, while wind stays with windguru_id. If
+normalized.json has no forecast for one of these stations, the script names the spots and exits
+with status 1.
 """
 
 import argparse
@@ -243,6 +246,20 @@ def score_spot_day(spot: dict, day: dict, sunrise: str | None, sunset: str | Non
     }
 
 
+SWELL_FIELDS = ("swell_m", "swell_period_s", "swell_dir", "swell_card")
+
+
+def with_waves_from(day: dict, wave_day: dict | None) -> dict:
+    """The day's hours with the swell fields of the wave station's hour at the same local time
+    (None where that station has no such hour)."""
+    waves = {h.get("local"): h for h in (wave_day or {}).get("hours", [])}
+    hours = []
+    for hour in day.get("hours", []):
+        wave = waves.get(hour.get("local"), {})
+        hours.append({**hour, **{k: wave.get(k) for k in SWELL_FIELDS}})
+    return {**day, "hours": hours}
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("normalized", help="Path to normalized.json from parse_windguru.py")
@@ -268,8 +285,10 @@ def main(argv: list[str]) -> int:
     if not stations:
         sys.exit("no stations in normalized input")
 
-    missing = [f"  {s.get('slug')}: station {s.get('windguru_id')}" for s in spots
-               if not stations.get(str(s.get("windguru_id") or ""), {}).get("days")]
+    missing = [f"  {s.get('slug')}: {label} {s.get(key)}" for s in spots
+               for key, label in (("windguru_id", "station"), ("wave_station", "wave station"))
+               if (key == "windguru_id" or s.get(key))
+               and not stations.get(str(s.get(key) or ""), {}).get("days")]
     if missing:
         print("no Windguru forecast for these spots' stations:", *missing, sep="\n",
               file=sys.stderr)
@@ -288,12 +307,17 @@ def main(argv: list[str]) -> int:
             if day is None:
                 continue
             weekday = day["weekday"]
+            wave_sid = str(spot.get("wave_station") or "")
+            if wave_sid:
+                day = with_waves_from(day, days_by_station[wave_sid].get(date_key))
             row = score_spot_day(spot, day, stations[sid].get("sunrise"),
                                  stations[sid].get("sunset"))
             if row is None:
                 continue
             row["station_id"] = sid
-            if not stations[sid].get("wave_model_name"):
+            if wave_sid:
+                row["wave_station_id"] = wave_sid
+            elif not stations[sid].get("wave_model_name"):
                 for scored_slot in (row, *row["slots"].values()):
                     scored_slot["swell"] = "Windguru no publica oleaje para esta estación"
             scored.append(row)
@@ -308,7 +332,8 @@ def main(argv: list[str]) -> int:
             "best": scored[: args.top] if args.top > 0 else scored,
         })
 
-    used = sorted({str(s["windguru_id"]) for s in spots}, key=int)
+    used = sorted({str(s[k]) for s in spots for k in ("windguru_id", "wave_station")
+                   if s.get(k)}, key=int)
     first = stations[used[0]]
     wind_names = sorted({stations[i].get("model_name") for i in used} - {None})
     wave_names = sorted({stations[i].get("wave_model_name") for i in used} - {None})

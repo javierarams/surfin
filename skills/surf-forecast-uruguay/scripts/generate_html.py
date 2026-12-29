@@ -438,6 +438,7 @@ main.wrap { padding-top: 20px; padding-bottom: 40px; }
            color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; }
 .wg-link:hover { background: var(--surface-3); }
 .notice { margin: 8px 0 0; font-size: 13px; color: var(--mid-fg); font-weight: 600; }
+.notice a { color: inherit; }
 
 .spots { display: grid; gap: 14px; padding: 16px 20px;
          grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
@@ -1052,8 +1053,19 @@ def render_station(department: str, group: dict, normalized: dict, summaries: di
         src = f"Windguru id {esc(sid)}"
     notice = ""
     if station and not station.get("wave_model_name"):
-        notice = ('<p class="notice">Windguru no publica oleaje para esta estación: '
-                  'el puntaje solo usa el viento.</p>')
+        wave_sids = {str(s.get("wave_station") or "") for s in spots}
+        if len(wave_sids) == 1 and "" not in wave_sids:
+            wave_sid = wave_sids.pop()
+            wave_station = normalized.get("stations", {}).get(wave_sid) or {}
+            wave_name = spots[0].get("wave_station_name") or wave_station.get("spotname") or wave_sid
+            wave_url = (spots[0].get("wave_station_url") or wave_station.get("page_url")
+                        or f"https://www.windguru.cz/{wave_sid}")
+            notice = ('<p class="notice">Esta estación no publica oleaje: las olas salen de '
+                      f'<a href="{esc(wave_url)}" target="_blank" rel="noopener">{esc(wave_name)}'
+                      f'</a> (Windguru {esc(wave_sid)}).</p>')
+        else:
+            notice = ('<p class="notice">Windguru no publica oleaje para esta estación: '
+                      'el puntaje solo usa el viento.</p>')
 
     cards = "".join(
         render_spot(s, {k: summ.get(s.get("slug")) for k, summ in summaries.items()}, views, dates,
