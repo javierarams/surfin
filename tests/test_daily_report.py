@@ -1,7 +1,8 @@
-"""Tests for the gate that decides which hourly run builds the day's report."""
+"""Tests for the daily report's schedule and the gate that decides which run builds it."""
 from __future__ import annotations
 
 import datetime as dt
+import re
 import subprocess
 import sys
 import tempfile
@@ -10,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GATE = ROOT / ".github" / "scripts" / "report_due.py"
+WORKFLOW = ROOT / ".github" / "workflows" / "daily-report.yml"
 
 sys.path.insert(0, str(GATE.parent))
 import report_due  # noqa: E402
@@ -99,6 +101,54 @@ class GateCliTest(unittest.TestCase):
         result = gate(report("2026-12-02 08:56"), "2026-12-03T08:41:00")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("UTC offset", result.stderr)
+
+
+def cron_field(field: str, low: int, high: int) -> set[int]:
+    values: set[int] = set()
+    for part in field.split(","):
+        spec, _, step = part.partition("/")
+        if spec == "*":
+            start, end = low, high
+        elif "-" in spec:
+            start, end = (int(n) for n in spec.split("-"))
+        else:
+            start = end = int(spec)
+        values.update(range(start, end + 1, int(step or 1)))
+    return values
+
+
+def scheduled_minutes_utc() -> set[int]:
+    """Minutes of the UTC day on which the workflow's daily schedule fires."""
+    crons = re.findall(r'^\s*- cron: "([^"]+)"', WORKFLOW.read_text(encoding="utf-8"), re.M)
+    minutes: set[int] = set()
+    for cron in crons:
+        minute, hour, day, month, weekday = cron.split()
+        if (day, month, weekday) != ("*", "*", "*"):
+            raise AssertionError(f"not a daily schedule: {cron}")
+        minutes.update(h * 60 + m for h in cron_field(hour, 0, 23) for m in cron_field(minute, 0, 59))
+    return minutes
+
+
+class ScheduleTest(unittest.TestCase):
+    def setUp(self):
+        self.minutes = scheduled_minutes_utc()
+
+    def test_fires_at_least_every_ten_minutes_from_half_past_five_to_noon_in_uruguay(self):
+        day = dt.date(2026, 12, 5)
+        start = dt.datetime.combine(day, report_due.NOT_BEFORE, tzinfo=report_due.UY_TZ)
+        end = dt.datetime.combine(day, dt.time(12, 0), tzinfo=report_due.UY_TZ)
+        fires = sorted(t for t in (dt.datetime.combine(day, dt.time(), tzinfo=dt.timezone.utc)
+                                   + dt.timedelta(minutes=m) for m in self.minutes)
+                       if start <= t <= end)
+        self.assertTrue(fires)
+        gaps = [b - a for a, b in zip([start, *fires], [*fires, end])]
+        self.assertLessEqual(max(gaps), dt.timedelta(minutes=10))
+
+    def test_fires_every_hour_of_the_day(self):
+        self.assertEqual({m // 60 for m in self.minutes}, set(range(24)))
+
+    def test_avoids_the_top_of_the_hour(self):
+        self.assertFalse({m for m in self.minutes if m % 60 in (0, 59, 1)})
 
 
 if __name__ == "__main__":
