@@ -224,7 +224,7 @@ class DepartmentTest(unittest.TestCase):
         self.assertEqual(list(by_department),
                          ["Montevideo", "Canelones", "Maldonado", "Rocha"])
         counts = {dep: len(scored["by_day"][0]["best"]) for dep, scored in by_department.items()}
-        self.assertEqual(counts, {"Montevideo": 5, "Canelones": 7, "Maldonado": 15, "Rocha": 13})
+        self.assertEqual(counts, {"Montevideo": 5, "Canelones": 7, "Maldonado": 19, "Rocha": 23})
 
     def test_costa_de_oro_spots_go_to_canelones(self):
         by_department = generate_html.split_by_department(

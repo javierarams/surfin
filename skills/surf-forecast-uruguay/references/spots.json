@@ -80,7 +80,7 @@
     ],
     "windguru_id": "1911",
     "windguru_url": "https://www.windguru.cz/1911",
-    "valoracion": 2,
+    "valoracion": 3,
     "notas": "Segunda mejor playa de Montevideo. Período >12 seg. o viento pampero.",
     "zona_station": "1911",
     "zona_station_name": "La Pantalla",
@@ -138,7 +138,7 @@
     ],
     "windguru_id": "1911",
     "windguru_url": "https://www.windguru.cz/1911",
-    "valoracion": 3,
+    "valoracion": 2,
     "notas": "Ideal para principiantes y longboard. Período >12 seg.",
     "zona_station": "1911",
     "zona_station_name": "Playa Carrasco",
@@ -191,7 +191,7 @@
     ],
     "windguru_id": "313168",
     "windguru_url": "https://www.windguru.cz/313168",
-    "valoracion": 2,
+    "valoracion": 3,
     "notas": "Olas pocas veces al año. Período >12 seg. o viento pampero SO.",
     "zona_station": "313168",
     "zona_station_name": "Arroyo Pando (referencia)",
@@ -357,7 +357,7 @@
     ],
     "windguru_id": "32742",
     "windguru_url": "https://www.windguru.cz/32742",
-    "valoracion": 2,
+    "valoracion": 3,
     "notas": "Desembocadura Solís. Necesita swell potente y alto período. Buena para longboard.",
     "zona_station": "32742",
     "zona_station_name": "Solís",
@@ -393,6 +393,35 @@
     "lineup_url": "https://lineup.surf/es/spots/uruguay/maldonado/san-francisco/san-francisco-27"
   },
   {
+    "slug": "punta-colorada-piriapolis",
+    "name": "Punta Colorada, Piriápolis",
+    "region": "Maldonado",
+    "balneario": "Punta Colorada",
+    "tipo_ola": "Beach Break",
+    "tamano": "0.5-2 mtr.",
+    "fondo": "Arena",
+    "crowd": "Medio",
+    "dificultad": "Media",
+    "viento_optimo": [
+      "SO",
+      "O",
+      "NO",
+      "N"
+    ],
+    "swell_optimo": [
+      "SO",
+      "SE"
+    ],
+    "windguru_id": "260718",
+    "windguru_url": "https://www.windguru.cz/260718",
+    "valoracion": 3,
+    "notas": "Beach break de arena en la playa de Punta Colorada.",
+    "zona_station": "260718",
+    "zona_station_name": "Punta Colorada",
+    "zona_station_url": "https://www.windguru.cz/260718",
+    "lineup_url": "https://lineup.surf/es/spots/uruguay/maldonado/punta-colorada/punta-colorada-17"
+  },
+  {
     "slug": "faroleta-piriapolis",
     "name": "Faroleta, Piriápolis",
     "region": "Maldonado",
@@ -419,6 +448,34 @@
     "zona_station_name": "Piriápolis",
     "zona_station_url": "https://www.windguru.cz/116713",
     "lineup_url": "https://lineup.surf/es/spots/uruguay/maldonado/punta-colorada/la-faroleta-19"
+  },
+  {
+    "slug": "punta-negra-piriapolis",
+    "name": "Punta Negra, Piriápolis",
+    "region": "Maldonado",
+    "balneario": "Punta Negra",
+    "tipo_ola": "Beach Break",
+    "tamano": "0.5-2 mtr.",
+    "fondo": "Arena",
+    "crowd": "Medio",
+    "dificultad": "Media",
+    "viento_optimo": [
+      "O",
+      "N",
+      "NO"
+    ],
+    "swell_optimo": [
+      "S",
+      "SE"
+    ],
+    "windguru_id": "116713",
+    "windguru_url": "https://www.windguru.cz/116713",
+    "valoracion": 3,
+    "notas": "Beach break de arena en la playa de Punta Negra.",
+    "zona_station": "116713",
+    "zona_station_name": "Piriápolis",
+    "zona_station_url": "https://www.windguru.cz/116713",
+    "lineup_url": "https://lineup.surf/es/spots/uruguay/maldonado/punta-negra/punta-negra-18"
   },
   {
     "slug": "corralitos-piriapolis",
@@ -523,7 +580,7 @@
     ],
     "windguru_id": "37691",
     "windguru_url": "https://www.windguru.cz/37691",
-    "valoracion": 5,
+    "valoracion": 4,
     "notas": "Playa más concurrida de PDE. El Martillo (derecha) sobre piedras. Protegida del S-SW.",
     "zona_station": "37691",
     "zona_station_name": "El Emir",
@@ -580,7 +637,7 @@
     ],
     "windguru_id": "405894",
     "windguru_url": "https://www.windguru.cz/405894",
-    "valoracion": 5,
+    "valoracion": 4,
     "notas": "Izquierda legendaria de PDE. Comienza sobre rocas, recorrido sobre arena. Corriente fuerte con >1m.",
     "zona_station": "405894",
     "zona_station_name": "La Olla",
@@ -609,12 +666,41 @@
     ],
     "windguru_id": "405896",
     "windguru_url": "https://www.windguru.cz/405896",
-    "valoracion": 5,
+    "valoracion": 4,
     "notas": "Frente al ex Hotel San Rafael. Beach brake tubular y rápido. Corrientes y pozos.",
     "zona_station": "405896",
     "zona_station_name": "La Plage",
     "zona_station_url": "https://www.windguru.cz/405896",
     "lineup_url": "https://lineup.surf/es/spots/uruguay/maldonado/punta-del-este/la-plage-22"
+  },
+  {
+    "slug": "zorba",
+    "name": "Zorba",
+    "region": "Maldonado",
+    "balneario": "Punta del Este",
+    "tipo_ola": "Beach Break",
+    "tamano": "2 mtr.",
+    "fondo": "Arena",
+    "crowd": "Medio",
+    "dificultad": "Media",
+    "viento_optimo": [
+      "S",
+      "SO",
+      "O",
+      "ONO"
+    ],
+    "swell_optimo": [
+      "E",
+      "ESE"
+    ],
+    "windguru_id": "32723",
+    "windguru_url": "https://www.windguru.cz/32723",
+    "valoracion": 3,
+    "notas": "Beach break de arena en Punta del Este.",
+    "zona_station": "32723",
+    "zona_station_name": "Punta del Este",
+    "zona_station_url": "https://www.windguru.cz/32723",
+    "lineup_url": "https://lineup.surf/es/spots/uruguay/maldonado/punta-del-este/zorba-28"
   },
   {
     "slug": "boca-de-la-barra",
@@ -667,7 +753,7 @@
     ],
     "windguru_id": "333463",
     "windguru_url": "https://www.windguru.cz/333463",
-    "valoracion": 5,
+    "valoracion": 4,
     "notas": "Izquierda clásica sobre roca, ~150m recorrido sobre arena. Derecha también divertida.",
     "zona_station": "333463",
     "zona_station_name": "Posta del Cangrejo",
@@ -695,7 +781,7 @@
     ],
     "windguru_id": "405911",
     "windguru_url": "https://www.windguru.cz/405911",
-    "valoracion": 5,
+    "valoracion": 4,
     "notas": "Beach brake clásico PDE. Izquierdas y derechas con buena forma. Puntas de rocas en ambos extremos.",
     "zona_station": "405911",
     "zona_station_name": "Montoya",
@@ -729,6 +815,33 @@
     "zona_station_name": "Bikini",
     "zona_station_url": "https://www.windguru.cz/120882",
     "lineup_url": "https://lineup.surf/es/spots/uruguay/maldonado/manantiales/bikini-12"
+  },
+  {
+    "slug": "el-pepe",
+    "name": "Desembocadura El Pepe",
+    "region": "Maldonado",
+    "balneario": "José Ignacio",
+    "tipo_ola": "Beach Break",
+    "tamano": "1-3 mtr.",
+    "fondo": "Arena",
+    "crowd": "Medio",
+    "dificultad": "Alta",
+    "viento_optimo": [
+      "N",
+      "NO"
+    ],
+    "swell_optimo": [
+      "S",
+      "SE"
+    ],
+    "windguru_id": "119326",
+    "windguru_url": "https://www.windguru.cz/119326",
+    "valoracion": 4,
+    "notas": "Desembocadura. Bancos rasos y ola tubular. Para surfistas experimentados.",
+    "zona_station": "119326",
+    "zona_station_name": "El Pepe",
+    "zona_station_url": "https://www.windguru.cz/119326",
+    "lineup_url": "https://lineup.surf/es/spots/uruguay/maldonado/jose-ignacio/el-pepe-10"
   },
   {
     "slug": "jose-ignacio",
@@ -779,7 +892,7 @@
     ],
     "windguru_id": "405916",
     "windguru_url": "https://www.windguru.cz/405916",
-    "valoracion": 5,
+    "valoracion": 4,
     "notas": "La Paloma. Playa extensa, poco profunda. Puede ser tubular. Buena para principiantes.",
     "zona_station": "405916",
     "zona_station_name": "Corumbá/La Paloma",
@@ -845,6 +958,32 @@
     "lineup_url": "https://lineup.surf/es/spots/uruguay/rocha/la-paloma/zanja-honda-40"
   },
   {
+    "slug": "la-mula",
+    "name": "La Mula",
+    "region": "Rocha",
+    "balneario": "La Paloma",
+    "tipo_ola": "Beach Break",
+    "tamano": "1.5 mtr.",
+    "fondo": "Arena/Roca",
+    "crowd": "Alto",
+    "dificultad": "Media",
+    "viento_optimo": [
+      "NE",
+      "E"
+    ],
+    "swell_optimo": [
+      "S",
+      "SE"
+    ],
+    "windguru_id": "57825",
+    "windguru_url": "https://www.windguru.cz/57825",
+    "valoracion": 4,
+    "notas": "Beach break sobre arena y roca en La Paloma.",
+    "zona_station": "57825",
+    "zona_station_name": "La Mula",
+    "zona_station_url": "https://www.windguru.cz/57825"
+  },
+  {
     "slug": "la-balconada",
     "name": "La Balconada",
     "region": "Rocha",
@@ -891,7 +1030,7 @@
     ],
     "windguru_id": "119340",
     "windguru_url": "https://www.windguru.cz/119340",
-    "valoracion": 3,
+    "valoracion": 5,
     "notas": "La Paloma. Varios bancos de arena. Puede ser tubular. Buena para principiantes.",
     "zona_station": "119340",
     "zona_station_name": "La Aguada",
@@ -920,7 +1059,7 @@
     ],
     "windguru_id": "405921",
     "windguru_url": "https://www.windguru.cz/405921",
-    "valoracion": 3,
+    "valoracion": 5,
     "notas": "La Pedrera. El Trueno es una derecha top de Uruguay. Izquierdas sobre rocas también.",
     "zona_station": "405921",
     "zona_station_name": "La Pedrera",
@@ -980,6 +1119,87 @@
     "zona_station_name": "Cabo Polonio",
     "zona_station_url": "https://www.windguru.cz/50158",
     "lineup_url": "https://lineup.surf/es/spots/uruguay/rocha/cabo-polonio/playa-sur-49"
+  },
+  {
+    "slug": "playa-calavera-cabo-polonio",
+    "name": "Playa Calavera, Cabo Polonio",
+    "region": "Rocha",
+    "balneario": "Cabo Polonio",
+    "tipo_ola": "Derecha",
+    "tamano": "2 mtr. o más",
+    "fondo": "Roca/Arena",
+    "crowd": "Alto",
+    "dificultad": "Media/Alta",
+    "viento_optimo": [
+      "N",
+      "NO"
+    ],
+    "swell_optimo": [
+      "SE"
+    ],
+    "windguru_id": "202242",
+    "windguru_url": "https://www.windguru.cz/202242",
+    "valoracion": 3,
+    "notas": "Playa Norte de Cabo Polonio, hacia Valizas. Lobos marinos en el agua. Acceso solo en vehículos autorizados.",
+    "zona_station": "202242",
+    "zona_station_name": "Calavera/Cabo Polonio",
+    "zona_station_url": "https://www.windguru.cz/202242",
+    "lineup_url": "https://lineup.surf/es/spots/uruguay/rocha/cabo-polonio/la-calavera-48"
+  },
+  {
+    "slug": "valizas",
+    "name": "Valizas",
+    "region": "Rocha",
+    "balneario": "Valizas",
+    "tipo_ola": "Derecha/Izquierda",
+    "tamano": "1 mtr.",
+    "fondo": "Arena",
+    "crowd": "Bajo",
+    "dificultad": "Baja/Media",
+    "viento_optimo": [
+      "N",
+      "NO",
+      "SO"
+    ],
+    "swell_optimo": [
+      "E",
+      "ESE"
+    ],
+    "windguru_id": "107522",
+    "windguru_url": "https://www.windguru.cz/107522",
+    "valoracion": 2,
+    "notas": "Beach break de arena en Barra de Valizas.",
+    "zona_station": "107522",
+    "zona_station_name": "Valizas",
+    "zona_station_url": "https://www.windguru.cz/107522",
+    "lineup_url": "https://lineup.surf/es/spots/uruguay/rocha/valizas/valizas-39"
+  },
+  {
+    "slug": "aguas-dulces",
+    "name": "Aguas Dulces",
+    "region": "Rocha",
+    "balneario": "Aguas Dulces",
+    "tipo_ola": "Derecha/Izquierda",
+    "tamano": "1 mtr.",
+    "fondo": "Arena",
+    "crowd": "Bajo",
+    "dificultad": "Baja",
+    "viento_optimo": [
+      "N",
+      "NO"
+    ],
+    "swell_optimo": [
+      "S",
+      "SE"
+    ],
+    "windguru_id": "324350",
+    "windguru_url": "https://www.windguru.cz/324350",
+    "valoracion": 2,
+    "notas": "Beach break de arena. Buena opción para empezar.",
+    "zona_station": "324350",
+    "zona_station_name": "Aguas Dulces",
+    "zona_station_url": "https://www.windguru.cz/324350",
+    "lineup_url": "https://lineup.surf/es/spots/uruguay/rocha/aguas-dulces/aguas-dulces-61"
   },
   {
     "slug": "la-viuda-pdd",
@@ -1129,5 +1349,176 @@
     "zona_station_name": "La Moza/Sta.Teresa",
     "zona_station_url": "https://www.windguru.cz/93781",
     "lineup_url": "https://lineup.surf/es/spots/uruguay/rocha/santa-teresa/la-moza-36"
+  },
+  {
+    "slug": "playa-grande-sta-teresa",
+    "name": "Playa Grande, Sta. Teresa",
+    "region": "Rocha",
+    "balneario": "Santa Teresa",
+    "tipo_ola": "Izquierda/Derecha",
+    "tamano": "0.5-2 mtr.",
+    "fondo": "Roca/Arena",
+    "crowd": "Medio/Alto (verano)",
+    "dificultad": "Media/Alta",
+    "viento_optimo": [
+      "NE",
+      "N",
+      "NO",
+      "O"
+    ],
+    "swell_optimo": [
+      "S",
+      "SE",
+      "E",
+      "ENE"
+    ],
+    "windguru_id": "330539",
+    "windguru_url": "https://www.windguru.cz/330539",
+    "valoracion": 2,
+    "notas": "Parque Santa Teresa. Playa extensa de arena blanca cortada por puntas rocosas.",
+    "zona_station": "330539",
+    "zona_station_name": "Playa Grande/Sta.Teresa",
+    "zona_station_url": "https://www.windguru.cz/330539",
+    "lineup_url": "https://lineup.surf/es/spots/uruguay/rocha/santa-teresa/playa-grande-santa-teresa-60"
+  },
+  {
+    "slug": "playa-del-barco-sta-teresa",
+    "name": "Playa del Barco, Sta. Teresa",
+    "region": "Rocha",
+    "balneario": "Santa Teresa",
+    "tipo_ola": "Derecha/Izquierda",
+    "tamano": "0.5-2 mtr.",
+    "fondo": "Arena",
+    "crowd": "Medio (enero)",
+    "dificultad": "Media/Alta",
+    "viento_optimo": [
+      "NO",
+      "N",
+      "O"
+    ],
+    "swell_optimo": [
+      "NE",
+      "E",
+      "SE"
+    ],
+    "windguru_id": "330538",
+    "windguru_url": "https://www.windguru.cz/330538",
+    "valoracion": 4,
+    "notas": "Parque Santa Teresa. Playa amplia y profunda, varios bancos de arena y una punta de rocas. Más tranquila que Las Achiras.",
+    "zona_station": "330538",
+    "zona_station_name": "Playa del Barco/Sta.Teresa",
+    "zona_station_url": "https://www.windguru.cz/330538",
+    "lineup_url": "https://lineup.surf/es/spots/uruguay/rocha/santa-teresa/playa-del-barco-santa-teresa-38"
+  },
+  {
+    "slug": "cerro-chato-sta-teresa",
+    "name": "Cerro Chato, Sta. Teresa",
+    "region": "Rocha",
+    "balneario": "Santa Teresa",
+    "tipo_ola": "Derecha",
+    "tamano": "2 mtr. o más",
+    "fondo": "Roca/Arena",
+    "crowd": "Medio (ene/feb)",
+    "dificultad": "Media/Alta",
+    "viento_optimo": [
+      "N",
+      "NO"
+    ],
+    "swell_optimo": [
+      "SE"
+    ],
+    "windguru_id": "330540",
+    "windguru_url": "https://www.windguru.cz/330540",
+    "valoracion": 3,
+    "notas": "Parque Santa Teresa. Derecha en el cerro que separa Playa del Barco de Las Achiras.",
+    "zona_station": "330540",
+    "zona_station_name": "Cerro Chato/Sta.Teresa",
+    "zona_station_url": "https://www.windguru.cz/330540",
+    "lineup_url": "https://lineup.surf/es/spots/uruguay/rocha/santa-teresa/cerro-chato-45"
+  },
+  {
+    "slug": "las-achiras-sta-teresa",
+    "name": "Las Achiras, Sta. Teresa",
+    "region": "Rocha",
+    "balneario": "Santa Teresa",
+    "tipo_ola": "Izquierda/Derecha",
+    "tamano": "0.5-2 mtr.",
+    "fondo": "Roca/Arena",
+    "crowd": "Bajo/Medio (verano)",
+    "dificultad": "Media/Alta",
+    "viento_optimo": [
+      "N",
+      "O",
+      "NO"
+    ],
+    "swell_optimo": [
+      "NE",
+      "E",
+      "SE",
+      "S",
+      "SO"
+    ],
+    "windguru_id": "330537",
+    "windguru_url": "https://www.windguru.cz/330537",
+    "valoracion": 2,
+    "notas": "Parque Santa Teresa. Derecha de extenso recorrido. Playa abierta y expuesta a los vientos.",
+    "zona_station": "330537",
+    "zona_station_name": "Las Achiras/Sta.Teresa",
+    "zona_station_url": "https://www.windguru.cz/330537"
+  },
+  {
+    "slug": "la-coronilla",
+    "name": "La Coronilla",
+    "region": "Rocha",
+    "balneario": "La Coronilla",
+    "tipo_ola": "Derecha/Izquierda",
+    "tamano": "0.5 mtr.",
+    "fondo": "Arena",
+    "crowd": "Bajo",
+    "dificultad": "Baja/Media",
+    "viento_optimo": [
+      "N",
+      "NO"
+    ],
+    "swell_optimo": [
+      "E",
+      "ESE",
+      "SE"
+    ],
+    "windguru_id": "326311",
+    "windguru_url": "https://www.windguru.cz/326311",
+    "valoracion": 1,
+    "notas": "Bancos de arena del canal Andreoni: olas cortas (50 m) y tubulares con marea baja y terral suave. El canal arrastra desperdicios y agroquímicos.",
+    "zona_station": "326311",
+    "zona_station_name": "La Coronilla",
+    "zona_station_url": "https://www.windguru.cz/326311"
+  },
+  {
+    "slug": "barra-del-chuy",
+    "name": "Barra del Chuy",
+    "region": "Rocha",
+    "balneario": "Barra del Chuy",
+    "tipo_ola": "Derecha/Izquierda",
+    "tamano": "1 mtr.",
+    "fondo": "Arena",
+    "crowd": "Medio",
+    "dificultad": "Baja/Media",
+    "viento_optimo": [
+      "N",
+      "NO"
+    ],
+    "swell_optimo": [
+      "E",
+      "ESE",
+      "SE"
+    ],
+    "windguru_id": "326311",
+    "windguru_url": "https://www.windguru.cz/326311",
+    "valoracion": 3,
+    "notas": "Playa abierta junto al Arroyo Chuy. Bancos de arena con olas cortas (50 m) y tubulares con marea baja y terral suave.",
+    "zona_station": "326311",
+    "zona_station_name": "La Coronilla (referencia)",
+    "zona_station_url": "https://www.windguru.cz/326311",
+    "lineup_url": "https://lineup.surf/es/spots/uruguay/rocha/barra-del-chuy/barra-del-chuy-44"
   }
 ]

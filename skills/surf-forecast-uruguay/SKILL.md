@@ -78,7 +78,7 @@ Per station we keep every forecast model the page loads and use:
 
 The site's top "WG" table blends several wind models inside the browser and is not downloaded as data, so we use GFS 13 km instead. Its per-layer cloud split (high / mid / low) and the "Windguru rating" stars are not used; we show total cloud cover and our own scoring (see "Scoring rules").
 
-Windguru has **no wave model** for two stations: Playa Buceo (58328) and Atlántida (259217). Those spots are scored on wind only, can never reach "surfable", and the report says "Windguru no publica oleaje para esta estación".
+Windguru has **no wave model** for nine stations: Playa Buceo (58328), Atlántida (259217), Punta Colorada (260718), the four Santa Teresa stations of Playa Grande, Playa del Barco, Cerro Chato and Las Achiras (330539, 330538, 330540, 330537), Valizas/Aguas Dulces (324350) and La Coronilla (326311). Those spots are scored on wind only, can never reach "surfable", and the report says "Windguru no publica oleaje para esta estación".
 
 ---
 
@@ -106,9 +106,11 @@ Every spot is scored against its `windguru_id`. "Windguru spot" is the name the 
 ### 📍 Maldonado (Piriápolis → Punta del Este → José Ignacio)
 | Windguru spot | ID | Waves | Spots |
 |---|---|---|---|
-| Punta Negra | 116713 | GFS-Wave 25 km | San Francisco, Piriápolis; Faroleta, Piriápolis |
+| Punta Colorada (Piriapolis) | 260718 | none on Windguru | Punta Colorada, Piriápolis |
+| Punta Negra | 116713 | GFS-Wave 25 km | San Francisco, Piriápolis; Faroleta, Piriápolis; Punta Negra, Piriápolis |
 | Corralitos, Piriapolis, UY | 37672 | GFS-Wave 25 km | Corralitos |
 | Punta Ballena | 366061 | GFS-Wave 25 km | El Chileno |
+| Punta del Este | 32723 | GFS-Wave 25 km | Zorba |
 | El Emir, Punta del Este, UY | 37691 | GFS-Wave 25 km | La Virgen; El Emir |
 | La Olla. Punta del Este | 405894 | GFS-Wave 25 km | Los Dedos; La Olla |
 | La Plage. Punta del Este | 405896 | GFS-Wave 25 km | La Plage |
@@ -116,22 +118,32 @@ Every spot is scored against its `windguru_id`. "Windguru spot" is the name the 
 | La Posta del Cangrejo | 333463 | GFS-Wave 25 km | Posta del Cangrejo |
 | Montoya.Punta del Este | 405911 | GFS-Wave 25 km | Montoya |
 | Punta del Este - Playa Bikini - La Barra | 120882 | GFS-Wave 25 km | Bikini |
+| Maldonado - El Pepe | 119326 | GFS-Wave 25 km | Desembocadura El Pepe |
 | Jose Ignacio | 112369 | GFS-Wave 25 km | José Ignacio |
 
-### 📍 Rocha (La Paloma → La Pedrera → Cabo Polonio → PDD → Sta. Teresa)
+### 📍 Rocha (La Paloma → La Pedrera → Cabo Polonio → Valizas → PDD → Sta. Teresa → Chuy)
 | Windguru spot | ID | Waves | Spots |
 |---|---|---|---|
 | Corumba. La Paloma. Rocha | 405916 | GFS-Wave 25 km | Corumbá |
 | Los Botes, Zanja Honda, La Balconada, La Paloma, UY | 37673 | GFS-Wave 25 km | Playa Los Botes |
 | Zanja Honda | 333480 | GFS-Wave 25 km | Playa Zanja Honda |
+| La Paloma - Los Botes y Zanja honda. | 57825 | GFS-Wave 25 km | La Mula |
 | La Balconada | 333481 | GFS-Wave 25 km | La Balconada |
 | Rocha - La Aguada | 119340 | GFS-Wave 25 km | La Aguada |
 | Playa del Barco.La Pedrera.Rocha | 405921 | GFS-Wave 25 km | Playa del Barco |
 | Rocha - La Pedre - Desplayado | 119342 | GFS-Wave 25 km | El Desplayado |
 | Cabo Polonio | 50158 | GFS-Wave 25 km | Playa Sur, Cabo Polonio |
+| cabo polonio | 202242 | GFS-Wave 25 km | Playa Calavera, Cabo Polonio |
+| Barra de Valizas | 107522 | GFS-Wave 25 km | Valizas |
+| Valizas/Aguas Dulces | 324350 | none on Windguru | Aguas Dulces |
 | Playa la Viuda - Punta del Diablo | 467316 | GFS-Wave 25 km | La Viuda PDD |
 | Punta del Diablo | 172706 | GFS-Wave 25 km | Bahía Punta del Diablo; El Rivero PDD |
 | santa teresa- la moza | 93781 | GFS-Wave 25 km | La Moza, Sta. Teresa; Pesqueros, Sta. Teresa |
+| Playa Grande, Sta. Teresa, Rocha | 330539 | none on Windguru | Playa Grande, Sta. Teresa |
+| Playa del Barco, Sta. Teresa, Rocha | 330538 | none on Windguru | Playa del Barco, Sta. Teresa |
+| Cerro Chato, Sta. Teresa, Rocha | 330540 | none on Windguru | Cerro Chato, Sta. Teresa |
+| Achiras, Sta. Teresa, Rocha | 330537 | none on Windguru | Las Achiras, Sta. Teresa |
+| La Coronilla, Rocha, Uy | 326311 | none on Windguru | La Coronilla; Barra del Chuy |
 
 `fetch_windguru.py --bbox` (set by `run_surf_html.sh` to Uruguay) rejects a station whose Windguru coordinates fall outside Uruguay, naming the spot, so a wrong id fails loudly instead of forecasting another coast.
 
@@ -233,7 +245,7 @@ Emoji legend (still used inside the HTML and for chat-only mode):
 
 ## Spot data
 
-All 40 spots with their optimal conditions are in `references/spots.json`. Key fields:
+All 54 spots with their optimal conditions are in `references/spots.json`. Key fields:
 - `viento_optimo`: list of preferred wind directions (offshore)
 - `swell_optimo`: list of preferred swell directions
 - `balneario`: the balneario (or Montevideo barrio) the spot belongs to; for spots with a `lineup_url` it is the locality in that URL
