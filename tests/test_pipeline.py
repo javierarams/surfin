@@ -357,6 +357,74 @@ class DepartmentTest(unittest.TestCase):
             generate_html.split_by_department(self.scored_with("x"), spots)
 
 
+class ScoreToHoursTest(unittest.TestCase):
+    """Each day/slot score in a card points at the hour columns of its station's table that the
+    score averages: the hour headers carry their date and slot, the score button the same pair."""
+
+    @classmethod
+    def setUpClass(cls):
+        spots = spots_for("313168", "259217")
+        mate = copy.deepcopy(next(s for s in spots if s["windguru_id"] == "313168"))
+        mate.update(slug="test-station-mate", nombre="Test Mate")
+        cls.spots = spots + [mate]
+        scored, cls.html = report(cls.spots)
+        assert scored.returncode == 0, scored.stderr
+        cls.rows = {(r["slug"], d["date"], key): slot
+                    for d in json.loads(scored.stdout)["by_day"] for r in d["best"]
+                    for key, slot in (r.get("slots") or {}).items()}
+
+    def section(self, station_id: str) -> str:
+        start = self.html.index(f'id="st-canelones-{station_id}"')
+        return self.html[start:self.html.index("</section>", start)]
+
+    def hour_heads(self, section: str) -> list[tuple[str, str | None, str]]:
+        return [(m.group(1), m.group(3), m.group(4)) for m in re.finditer(
+            r'<th scope="col"(?: class="n")? data-d="([^"]+)"( data-s="([^"]+)")?>(\d\d)</th>',
+            section)]
+
+    def test_every_hour_column_names_its_date_and_slot(self):
+        for sid in ("313168", "259217"):
+            section = self.section(sid)
+            heads = self.hour_heads(section)
+            body = section[section.index("<table class=\"wg\">"):]
+            body = body[body.index("<tbody>"):]
+            first_row = re.search(r"<tr>(.*?)</tr>", body).group(1)
+            self.assertEqual(len(heads), len(re.findall(r"<td", first_row)), sid)
+            self.assertTrue(any(s for _, s, _ in heads), sid)
+
+    def test_each_score_links_to_the_hours_it_averages(self):
+        for spot in self.spots:
+            sid = spot["windguru_id"]
+            section = self.section(sid)
+            card = section[section.index(f'id="spot-{spot["slug"]}"'):]
+            card = card[:card.index("</article>")]
+            buttons = re.findall(r'<button type="button" class="go" data-go-d="([^"]+)" '
+                                 r'data-go-s="([^"]+)" aria-label="[^"]*"><b>(\d+)</b>', card)
+            self.assertTrue(buttons, spot["slug"])
+            heads = self.hour_heads(section)
+            for date, key, score in buttons:
+                slot = self.rows[(spot["slug"], date, key)]
+                self.assertEqual(int(score), slot["score"])
+                linked = [h for d, s, h in heads if d == date and s == key]
+                expected = [h for d, _, h in heads
+                            if d == date and slot["from"] <= f"{h}:00" < slot["to"]]
+                self.assertTrue(linked, (spot["slug"], date, key))
+                self.assertEqual(linked, expected, (spot["slug"], date, key))
+
+    def test_spots_sharing_a_station_link_to_the_same_table(self):
+        section = self.section("313168")
+        self.assertEqual(section.count('<table class="wg">'), 1)
+        for slug in ("test-station-mate",
+                     next(s["slug"] for s in self.spots if s["windguru_id"] == "313168"
+                          and s["slug"] != "test-station-mate")):
+            card = section[section.index(f'id="spot-{slug}"'):]
+            self.assertIn('class="go"', card[:card.index("</article>")])
+
+    def test_score_buttons_are_handled_by_the_page_script(self):
+        self.assertIn("closest('button.go')", self.html)
+        self.assertIn("table.wg .hl::after", self.html)
+
+
 class PanelTest(unittest.TestCase):
     def setUp(self):
         with open(SKILL / "references" / "spots.json") as f:
