@@ -518,6 +518,10 @@ table.slots tbody th { text-align: left; color: var(--muted); font-weight: 600; 
 table.slots b { display: block; padding: 3px 0; border-radius: 7px; font-size: 12px;
                 background: var(--c, var(--surface-3)); color: #fff; }
 table.slots td.no-score b { background: var(--surface-3); color: var(--muted); }
+table.slots button.go { appearance: none; display: block; width: 100%; padding: 0; margin: 0; border: 0;
+  background: none; font: inherit; color: inherit; cursor: pointer; border-radius: 7px; }
+table.slots button.go:hover b { filter: brightness(1.08); box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3.5px var(--accent); }
+table.slots button.go[aria-pressed="true"] b { box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 4px var(--accent); }
 html[data-view="hoy"] table.slots td.best-hoy b,
 html[data-view="manana"] table.slots td.best-manana b,
 html[data-view="semana"] table.slots td.best-semana b { box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3.5px var(--c); }
@@ -565,6 +569,17 @@ table.wg .slot-row .sl { height: 20px; font-size: 11px; font-weight: 700; letter
 table.wg .sl-manana { --bg-c: #fdf0c8; --fg-c: #713f12; }
 table.wg .sl-tarde { --bg-c: #fde0cc; --fg-c: #7c2d12; }
 table.wg .sl abbr { text-decoration: none; }
+table.wg .hl { position: relative; }
+table.wg .hl::after { content: ""; position: absolute; inset: -1px; pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-left: 0 solid var(--accent); border-right: 0 solid var(--accent); }
+table.wg .hl-l::after { border-left-width: 2.5px; }
+table.wg .hl-r::after { border-right-width: 2.5px; }
+table.wg thead tr:nth-child(2) .hl::after { border-top: 2.5px solid var(--accent); }
+table.wg tbody tr:last-child .hl::after { border-bottom: 2.5px solid var(--accent); }
+table.wg thead th.hl { color: var(--accent-text); }
+.chart.flash .table-wrap { animation: flash 1.2s ease-out; }
+@keyframes flash { from { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent); } }
 .ar { display: inline-block; width: 15px; height: 15px; vertical-align: middle; background: currentColor;
       -webkit-mask: var(--arrow) center / contain no-repeat; mask: var(--arrow) center / contain no-repeat;
       --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 18.5 21 12 16.5 5.5 21Z'/%3E%3C/svg%3E"); }
@@ -839,8 +854,10 @@ def render_slot_grid(summaries: dict, views: list[dict], dates: list[str]) -> st
             score = slot.get("score") or 0
             cls = " ".join([rating_class(score), on(date)]
                            + [f"best-{v}" for v in marks.get((date, key), [])]).split()
+            label_go = f"{when} ({slot_hours(slot)}): {score}. Ver sus horas en la tabla de Windguru"
             cells.append(f'<td class="{" ".join(cls)}" title="{esc(when)} ({esc(slot_hours(slot))}): '
-                         f'{score}"><b>{score}</b></td>')
+                         f'{score}"><button type="button" class="go" data-go-d="{esc(date)}" '
+                         f'data-go-s="{key}" aria-label="{esc(label_go)}"><b>{score}</b></button></td>')
         rows.append(f'<tr><th scope="row">{label}</th>{"".join(cells)}</tr>')
     return (f'<table class="slots"><caption class="sr-only">Puntaje por franja y día</caption>'
             f'<thead><tr><td></td>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table>')
@@ -1001,11 +1018,15 @@ def render_chart(station: dict, max_days: int) -> str:
         if first[i] or night[i] else '<col>' for i in range(len(hours))]
     day_cells = "".join(f'<th scope="colgroup" class="dayh" colspan="{len(d.get("hours", []))}">'
                         f'{day_short(d["date"])}</th>' for d in days if d.get("hours"))
-    hour_cells = "".join(f'<th scope="col" class="n">{esc(h["local"][:2])}</th>' if night[i] else
-                         f'<th scope="col">{esc(h["local"][:2])}</th>'
-                         for i, (_, h) in enumerate(hours))
     slots = [slot_of(h.get("local", ""), station.get("sunrise"), station.get("sunset"))
              for _, h in hours]
+
+    def hour_th(i: int, date: str, h: dict) -> str:
+        cls = ' class="n"' if night[i] else ""
+        slot = f' data-s="{slots[i]}"' if slots[i] else ""
+        return f'<th scope="col"{cls} data-d="{esc(date)}"{slot}>{esc(h["local"][:2])}</th>'
+
+    hour_cells = "".join(hour_th(i, date, h) for i, (date, h) in enumerate(hours))
     runs: list[list] = []
     for i, key in enumerate(slots):
         if runs and runs[-1][0] == key and not first[i]:
@@ -1407,6 +1428,64 @@ TABS_JS = """
     var saved = document.getElementById('tab-' + stored('%(dep_key)s'));
     select(tabs.indexOf(saved) >= 0 ? saved : tabs[0], false, false, startBal);
   }
+  /* A score in a card scrolls to its station's hourly table and marks the hours it averages. */
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function goToHours(btn) {
+    var station = btn.closest('.station');
+    var table = station && station.querySelector('table.wg');
+    Array.prototype.forEach.call(document.querySelectorAll('table.wg .hl'), function (c) {
+      c.classList.remove('hl', 'hl-l', 'hl-r');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('button.go[aria-pressed]'), function (b) {
+      b.removeAttribute('aria-pressed');
+    });
+    btn.setAttribute('aria-pressed', 'true');
+    var chart = station && station.querySelector('.chart');
+    if (!chart) return;
+    var cols = [];
+    if (table) {
+      var heads = table.tHead.rows[1].cells;
+      for (var i = 1; i < heads.length; i++) {
+        if (heads[i].getAttribute('data-d') === btn.getAttribute('data-go-d') &&
+            heads[i].getAttribute('data-s') === btn.getAttribute('data-go-s')) cols.push(i);
+      }
+      if (cols.length) {
+        var first = cols[0], last = cols[cols.length - 1];
+        Array.prototype.forEach.call(table.rows, function (row, r) {
+          if (r < 1) return;
+          if (row.classList.contains('slot-row')) {
+            var at = 0;
+            Array.prototype.forEach.call(row.cells, function (cell) {
+              if (at === first && cell.colSpan === cols.length) cell.classList.add('hl', 'hl-l', 'hl-r');
+              at += cell.colSpan;
+            });
+            return;
+          }
+          cols.forEach(function (c) {
+            var cell = row.cells[c];
+            if (!cell) return;
+            cell.classList.add('hl');
+            if (c === first) cell.classList.add('hl-l');
+            if (c === last) cell.classList.add('hl-r');
+          });
+        });
+        var wrap = table.parentNode;
+        var lbl = heads[0].offsetWidth;
+        var left = heads[first].offsetLeft, right = heads[last].offsetLeft + heads[last].offsetWidth;
+        var room = wrap.clientWidth - lbl;
+        var target = right - left <= room ? left - lbl - (room - (right - left)) / 2 : left - lbl - 8;
+        wrap.scrollTo({left: Math.max(0, target), behavior: reduced ? 'auto' : 'smooth'});
+      }
+    }
+    chart.scrollIntoView({behavior: reduced ? 'auto' : 'smooth', block: 'center'});
+    chart.classList.remove('flash');
+    void chart.offsetWidth;
+    chart.classList.add('flash');
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('button.go');
+    if (btn) goToHours(btn);
+  });
   /* The embed reads calendar=in&forecast=<hours> once, at start-up, as hours from its own
      load time, so a picked hour is turned into an offset each time a map loads. */
   function windyLoad(frame) {
