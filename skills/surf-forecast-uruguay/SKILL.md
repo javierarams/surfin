@@ -186,6 +186,9 @@ For each spot in `references/spots.json` × each forecast day × each slot:
 ### Threshold
 "Surfable" requires a slot `score ≥ 50 AND` the slot's max `swell_height > 0.3 m`.
 
+### Swell grande (opt-in per spot)
+A spot with a `swell_grande` setting in `spots.json` (only La Aguada for now: SE, SSE, S, SSO from 1.5 m) also works with a big swell from directions outside `swell_optimo`. An hour whose swell comes from one of `swell_grande.swell` and is ≥ `swell_grande.ola_min_m` scores the swell direction as if it were optimal (+30); a slot with such an hour carries the flag "🧭 swell grande", and the card's "Ideal" line names the directions. Below that height they score with the normal rule. `swell_optimo` itself is unchanged.
+
 ### Cardinal conversion
 | Degrees | Cardinal |
 |---------|----------|
@@ -250,6 +253,7 @@ All 54 spots with their optimal conditions are in `references/spots.json`. Key f
 - `swell_optimo`: list of preferred swell directions
 - `balneario`: the balneario (or Montevideo barrio) the spot belongs to; for spots with a `lineup_url` it is the locality in that URL
 - `windguru_id`: Windguru spot ID the spot is scored against
+- `swell_grande` (optional): `swell` (directions), `ola_min_m`, a big swell the spot also works with (see "Swell grande")
 - `ola_periodo_min_s` (optional): the swell period, in seconds, the spot's waves need for the +15 of "Wave size" (8 s without it)
 - `valoracion`: quality rating 1-5
 - `notas`: important context
