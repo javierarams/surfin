@@ -379,6 +379,109 @@ class WaveStationTest(unittest.TestCase):
         self.assertIn("atlantida: wave station 212902", scored.stderr)
 
 
+class WavePeriodTest(unittest.TestCase):
+    """A spot with "ola_periodo_min_s" scores the +15 of the wave size rule from that period."""
+
+    # La Aguada (119340) on 31/12/2026, 06-12, GFS 13 km + GFS-Wave 25 km of 06 UTC: Lineup's
+    # camera page showed 0.8-1.1 m at the spot (1.6 m, 8 s, S offshore) and a terral wind.
+    AGUADA_MORNING = [("06:00", "SW", 1.87, 8.1), ("07:00", "SW", 1.8, 8.0),
+                      ("08:00", "SW", 1.72, 7.9), ("09:00", "WSW", 1.67, 7.9),
+                      ("10:00", "SW", 1.64, 7.8), ("11:00", "SW", 1.62, 7.8)]
+
+    def aguada(self) -> dict:
+        with open(SKILL / "references" / "spots.json") as f:
+            return next(s for s in json.load(f) if s["slug"] == "la-aguada")
+
+    def test_shorter_period_gets_the_minimum_wave_points(self):
+        self.assertEqual(score_spots.score_wave(1.8, 7.9), (0, []))
+        self.assertEqual(score_spots.score_wave(1.8, 7.9, 7), (15, []))
+        self.assertEqual(score_spots.score_wave(1.8, 7.0, 7), (0, []))
+        self.assertEqual(score_spots.score_wave(0.5, 7.9, 7), (0, []))
+
+    def test_the_larger_wave_rules_keep_their_periods(self):
+        self.assertEqual(score_spots.score_wave(1.2, 9.5, 7), (15, []))
+        self.assertEqual(score_spots.score_wave(1.6, 11.5, 7), (30, []))
+        self.assertEqual(score_spots.score_wave(1.6, 12.5, 7), (30, ["🔥 potente"]))
+
+    def test_la_aguada_needs_7_s(self):
+        self.assertEqual(self.aguada()["ola_periodo_min_s"], 7)
+
+    def test_la_aguada_morning_of_31_12_scores_its_waves(self):
+        hours = [{"local": t, "wind_kt": 12.5, "wind_dir": 225, "wind_card": wind,
+                  "swell_m": m, "swell_period_s": s, "swell_dir": 163, "swell_card": "SSE"}
+                 for t, wind, m, s in self.AGUADA_MORNING]
+        spot = self.aguada()
+        del spot["swell_grande"]  # its swell direction is SwellGrandeTest's
+        row = score_spots.score_spot_day(spot, {"hours": hours}, "05:29", "19:49")
+        self.assertEqual(row["components"], {"wind": 37, "swell_dir": 0, "wave": 15})
+        self.assertEqual((row["score"], row["rating"], row["surfable"]), (52, "mid", True))
+        del spot["ola_periodo_min_s"]
+        row = score_spots.score_spot_day(spot, {"hours": hours}, "05:29", "19:49")
+        self.assertEqual(row["components"], {"wind": 37, "swell_dir": 0, "wave": 3})
+
+
+class SwellGrandeTest(unittest.TestCase):
+    """A spot with "swell_grande" scores a big swell from those directions as optimal."""
+
+    def aguada(self) -> dict:
+        with open(SKILL / "references" / "spots.json") as f:
+            return next(s for s in json.load(f) if s["slug"] == "la-aguada")
+
+    def hours(self, rows: list[tuple]) -> list[dict]:
+        return [{"local": t, "wind_kt": 12, "wind_dir": 225, "wind_card": wind, "swell_m": m,
+                 "swell_period_s": s, "swell_dir": 163, "swell_card": card}
+                for t, wind, m, s, card in rows]
+
+    def slot(self, spot: dict, rows: list[tuple]) -> dict:
+        return score_spots.score_spot_day(spot, {"hours": self.hours(rows)}, "05:29", "19:49")
+
+    def test_la_aguada_takes_a_big_swell_from_se_to_sso(self):
+        spot = self.aguada()
+        self.assertEqual(spot["swell_optimo"], ["E", "ESE"])
+        self.assertEqual(spot["swell_grande"], {"swell": ["SE", "SSE", "S", "SSO"], "ola_min_m": 1.5})
+
+    def test_la_aguada_morning_of_31_12_uses_it(self):
+        rows = [(t, w, m, s, "SSE") for t, w, m, s in WavePeriodTest.AGUADA_MORNING]
+        row = self.slot(self.aguada(), rows)
+        self.assertEqual(row["components"], {"wind": 37, "swell_dir": 30, "wave": 15})
+        self.assertEqual((row["score"], row["rating"]), (82, "good"))
+        self.assertEqual(row["flags"], ["🧭 swell grande"])
+
+    def test_below_its_height_the_directions_score_as_usual(self):
+        # 31/12 16-19 h: 1.47-1.34 m of SSE
+        rows = [("16:00", "SSW", 1.47, 7.4, "SSE"), ("17:00", "SSW", 1.43, 7.4, "SSE"),
+                ("18:00", "SSW", 1.39, 7.4, "SSE"), ("19:00", "SSE", 1.34, 7.4, "SSE")]
+        row = self.slot(self.aguada(), rows)
+        self.assertEqual(row["components"]["swell_dir"], 0)
+        self.assertEqual(row["flags"], [])
+
+    def test_only_its_own_directions_and_never_lower(self):
+        spot = self.aguada()
+        self.assertEqual(self.slot(spot, [("09:00", "SW", 1.8, 9, "SW")])["components"]["swell_dir"], 0)
+        row = self.slot(spot, [("09:00", "SW", 1.8, 9, "ESE")])
+        self.assertEqual((row["components"]["swell_dir"], row["flags"]), (30, []))
+
+    def test_spots_without_it_are_unchanged(self):
+        spot = self.aguada()
+        del spot["swell_grande"]
+        rows = [(t, w, m, s, "SSE") for t, w, m, s in WavePeriodTest.AGUADA_MORNING]
+        row = self.slot(spot, rows)
+        self.assertEqual((row["components"]["swell_dir"], row["score"], row["flags"]), (0, 52, []))
+
+    def test_card_names_the_directions_and_the_slot_that_used_it(self):
+        spots = {s["slug"]: s for s in [self.aguada()]}
+        slot = {"score": 82, "rating": "good", "surfable": True, "from": "06:00", "to": "12:00",
+                "components": {"wind": 37, "swell_dir": 30, "wave": 15}, "wind": "SW 12.7kt",
+                "swell": "1.87m / 8.1s SSE", "flags": ["🧭 swell grande"]}
+        scored = {"by_day": [{"date": "2026-12-31", "weekday": "thursday", "best": [
+            {"slug": "la-aguada", "slot": "manana", **slot, "slots": {"manana": slot}}]}]}
+        html = generate_html.render_html(scored, {"stations": {}}, spots, "2026-12-31 06:00", 7)
+        card = html[html.index('id="spot-la-aguada"'):]
+        self.assertIn("swell <strong>E, ESE</strong> (con ola desde 1.5 m, también "
+                      "<strong>SE, SSE, S, SSO</strong>)", card)
+        self.assertIn('<p class="flags">🧭 swell grande</p>', card)
+
+
 class EndToEndTest(unittest.TestCase):
     def test_report_from_captured_windguru_data(self):
         with tempfile.TemporaryDirectory() as tmp:

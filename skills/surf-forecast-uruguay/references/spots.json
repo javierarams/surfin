@@ -1040,6 +1040,16 @@
       "E",
       "ESE"
     ],
+    "swell_grande": {
+      "swell": [
+        "SE",
+        "SSE",
+        "S",
+        "SSO"
+      ],
+      "ola_min_m": 1.5
+    },
+    "ola_periodo_min_s": 7,
     "windguru_id": "119340",
     "windguru_url": "https://www.windguru.cz/119340",
     "valoracion": 5,

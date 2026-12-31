@@ -974,7 +974,10 @@ def render_spot(spot: dict, summaries: dict, views: list[dict], dates: list[str]
     if spot.get("viento_optimo"):
         opt.append(f'viento <strong>{esc(", ".join(spot["viento_optimo"]))}</strong>')
     if spot.get("swell_optimo"):
-        opt.append(f'swell <strong>{esc(", ".join(spot["swell_optimo"]))}</strong>')
+        grande = spot.get("swell_grande")
+        also = (f' (con ola desde {grande["ola_min_m"]:g} m, también '
+                f'<strong>{esc(", ".join(grande["swell"]))}</strong>)' if grande else "")
+        opt.append(f'swell <strong>{esc(", ".join(spot["swell_optimo"]))}</strong>{also}')
     if opt:
         body.append(f'<p class="opt">Ideal: {" · ".join(opt)}</p>')
     picado = spot.get("picado")
