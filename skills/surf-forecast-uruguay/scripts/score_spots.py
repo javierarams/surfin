@@ -42,6 +42,16 @@ Scoring (per spot, per hour):
 Threshold: slot score ≥ 50 AND the slot's max swell > 0.3 m
 Rating: ✅ good ≥70   ⚠️ mid 50–69   ❌ bad <50
 
+A spot whose beach makes surfable waves of a shorter swell may set "ola_periodo_min_s" in
+spots.json (only La Aguada for now): the period its waves need for the +15 of the wave size
+rule, in place of 8 s. The +30 and "🔥 potente" rules keep their periods.
+
+Swell grande (opt-in per spot, "swell_grande" in spots.json, only La Aguada for now): a spot
+that also works with a big swell from directions outside swell_optimo lists them in
+swell_grande.swell. An hour whose swell comes from one of them and is >= swell_grande.ola_min_m
+scores the swell direction as if it were optimal (+30); a slot with such an hour carries the flag "🧭 swell grande". Below that height those
+directions score as above.
+
 Every spot is scored against the station in its own windguru_id. A spot whose station has no
 wave forecast may name another station in "wave_station": its hours then take the swell fields
 from that station's hour at the same local time, while wind stays with windguru_id. If
@@ -120,7 +130,13 @@ def score_swell_dir(forecast_card: str | None, optimal: list[str]) -> int:
     return 0
 
 
-def score_wave(height_m: float | None, period_s: float | None) -> tuple[int, list[str]]:
+MIN_PERIOD_S = 8
+
+
+def score_wave(height_m: float | None, period_s: float | None,
+               min_period_s: float = MIN_PERIOD_S) -> tuple[int, list[str]]:
+    """Wave size points and flags; min_period_s is the period the +15 needs (see
+    "ola_periodo_min_s")."""
     flags: list[str] = []
     if height_m is None or period_s is None:
         return 0, flags
@@ -129,7 +145,7 @@ def score_wave(height_m: float | None, period_s: float | None) -> tuple[int, lis
         return 30, flags
     if height_m > 1.0 and period_s > 10:
         return 30, flags
-    if height_m > 0.5 and period_s > 8:
+    if height_m > 0.5 and period_s > min_period_s:
         return 15, flags
     return 0, flags
 
@@ -172,7 +188,8 @@ def score_hour(spot: dict, hour: dict) -> dict:
     wave = None
     potente = False
     if hour.get("swell_m") is not None and hour.get("swell_period_s") is not None:
-        wave, flags = score_wave(hour["swell_m"], hour["swell_period_s"])
+        wave, flags = score_wave(hour["swell_m"], hour["swell_period_s"],
+                                 spot.get("ola_periodo_min_s", MIN_PERIOD_S))
         potente = bool(flags)
     return {
         "wind": (score_wind(hour["wind_card"], spot.get("viento_optimo", []))
@@ -184,8 +201,23 @@ def score_hour(spot: dict, hour: dict) -> dict:
     }
 
 
+SWELL_GRANDE_FLAG = "🧭 swell grande"
+
+
+def with_swell_grande(spot: dict, hour: dict, components: dict) -> dict:
+    """The hour's components with the spot's "swell_grande" applied: a swell from one of
+    swell_grande.swell and at least swell_grande.ola_min_m scores its direction +30.
+    "swell_grande" says whether that raised the score."""
+    setting, card, height = spot.get("swell_grande"), hour.get("swell_card"), hour.get("swell_m")
+    if (setting and card and height is not None and height >= setting["ola_min_m"]
+            and any(card_distance(card, d) == 0 for d in setting["swell"])
+            and (components["swell_dir"] or 0) < 30):
+        return {**components, "swell_dir": 30, "swell_grande": True}
+    return {**components, "swell_grande": False}
+
+
 def score_spot_slot(spot: dict, hours: list[dict], window: tuple[str, str]) -> dict:
-    per_hour = [score_hour(spot, h) for h in hours]
+    per_hour = [with_swell_grande(spot, h, score_hour(spot, h)) for h in hours]
     components = {}
     for key in ("wind", "swell_dir", "wave"):
         avg = mean([c[key] for c in per_hour if c[key] is not None])
@@ -204,7 +236,7 @@ def score_spot_slot(spot: dict, hours: list[dict], window: tuple[str, str]) -> d
     wind_avg = round(sum(winds) / len(winds), 1) if winds else None
     wind_max = round(max(winds), 1) if winds else None
 
-    return {
+    slot = {
         "score": total,
         "rating": rate(total),
         "surfable": total >= 50 and (swell_max or 0) > 0.3,
@@ -217,6 +249,9 @@ def score_spot_slot(spot: dict, hours: list[dict], window: tuple[str, str]) -> d
         "from": window[0],
         "to": window[1],
     }
+    if any(c["swell_grande"] for c in per_hour):
+        slot["flags"].append(SWELL_GRANDE_FLAG)
+    return slot
 
 
 def score_spot_day(spot: dict, day: dict, sunrise: str | None, sunset: str | None) -> dict | None:
