@@ -183,6 +183,14 @@ For each spot in `references/spots.json` × each forecast day × each slot:
 - height > 1.0 m AND period > 10 s → +30 (good)
 - height > 1.5 m AND period > 12 s → +30 + flag "🔥 potente"
 
+### Picado (opt-in per spot)
+A spot with a `picado` setting in `spots.json` (only Playa Honda for now) also surfs storm wind chop (for Playa Honda, a southerly storm's). An hour whose wind comes from one of `picado.viento` at ≥ `picado.viento_min_kt` and whose waves are ≥ `picado.ola_min_m`:
+- the wind scores at least 0 (no onshore penalty)
+- the waves score by height alone: > 0.5 m → +15, > 1.0 m → +30, whatever the period
+- neither component ever drops below the normal rules; a slot with such an hour carries the flag "🌊 picado", shown on the card.
+
+Spots without the setting, and hours below its thresholds, score with the normal rules.
+
 ### Threshold
 "Surfable" requires a slot `score ≥ 50 AND` the slot's max `swell_height > 0.3 m`.
 
@@ -257,6 +265,7 @@ All 54 spots with their optimal conditions are in `references/spots.json`. Key f
 - `ola_periodo_min_s` (optional): the swell period, in seconds, the spot's waves need for the +15 of "Wave size" (8 s without it)
 - `valoracion`: quality rating 1-5
 - `notas`: important context
+- `picado` (optional): `viento` (directions), `viento_min_kt`, `ola_min_m`, the storm wind chop the spot surfs (see "Picado")
 - `lineup_url`: the spot's page on [Lineup](https://lineup.surf), taken from Lineup's own spot listing (`https://lineup.surf/sitemap.xml`); absent when Lineup has no page for the spot. Never guess one.
 
 ---

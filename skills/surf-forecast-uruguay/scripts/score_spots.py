@@ -39,6 +39,13 @@ Scoring (per spot, per hour):
   Swell direction (30):   matches swell_optimo +30, ±1 step +15
   Wave size (30):         >0.5m & >8s +15, >1.0m & >10s +30, >1.5m & >12s +30 + "🔥 potente"
 
+Picado (opt-in per spot, "picado" in spots.json): an hour whose wind comes from one of
+picado.viento at >= picado.viento_min_kt and whose waves are >= picado.ola_min_m is storm
+wind chop (for Playa Honda, a southerly storm's), which the spot surfs. In that hour the wind
+scores at least 0 (no onshore penalty) and the waves score by height alone (>0.5m +15, >1.0m
++30), never below the rules above; a slot with such an hour carries the flag "🌊 picado".
+Spots without the setting and hours below its thresholds score as above.
+
 Threshold: slot score ≥ 50 AND the slot's max swell > 0.3 m
 Rating: ✅ good ≥70   ⚠️ mid 50–69   ❌ bad <50
 
@@ -150,6 +157,30 @@ def score_wave(height_m: float | None, period_s: float | None,
     return 0, flags
 
 
+PICADO_FLAG = "🌊 picado"
+
+
+def score_wave_height(height_m: float) -> int:
+    """Wave size by height alone, for picado: storm chop is short-period by nature."""
+    if height_m > 1.0:
+        return 30
+    if height_m > 0.5:
+        return 15
+    return 0
+
+
+def is_picado(picado: dict | None, hour: dict) -> bool:
+    """Whether the hour meets the spot's picado setting: wind from one of its directions at
+    or above its speed, and waves at or above its height."""
+    if not picado:
+        return False
+    kt, card, height = hour.get("wind_kt"), hour.get("wind_card"), hour.get("swell_m")
+    if kt is None or card is None or height is None:
+        return False
+    return (any(card_distance(card, d) == 0 for d in picado.get("viento", []))
+            and kt >= picado["viento_min_kt"] and height >= picado["ola_min_m"])
+
+
 def rate(score: int) -> str:
     if score >= 70:
         return "good"
@@ -191,13 +222,21 @@ def score_hour(spot: dict, hour: dict) -> dict:
         wave, flags = score_wave(hour["swell_m"], hour["swell_period_s"],
                                  spot.get("ola_periodo_min_s", MIN_PERIOD_S))
         potente = bool(flags)
+    wind = (score_wind(hour["wind_card"], spot.get("viento_optimo", []))
+            if hour.get("wind_card") else None)
+    picado = False
+    if is_picado(spot.get("picado"), hour):
+        picado_wind = max(wind, 0)
+        picado_wave = max(wave or 0, score_wave_height(hour["swell_m"]))
+        picado = (picado_wind, picado_wave) != (wind, wave)
+        wind, wave = picado_wind, picado_wave
     return {
-        "wind": (score_wind(hour["wind_card"], spot.get("viento_optimo", []))
-                 if hour.get("wind_card") else None),
+        "wind": wind,
         "swell_dir": (score_swell_dir(hour["swell_card"], spot.get("swell_optimo", []))
                       if hour.get("swell_card") else None),
         "wave": wave,
         "potente": potente,
+        "picado": picado,
     }
 
 
@@ -245,7 +284,8 @@ def score_spot_slot(spot: dict, hours: list[dict], window: tuple[str, str]) -> d
                 f" (max {wind_max if wind_max is not None else '?'}kt)",
         "swell": (f"{swell_max}m / {period_max}s {swell_card or '?'}"
                   if swell_max is not None else "sin datos de oleaje"),
-        "flags": ["🔥 potente"] if any(c["potente"] for c in per_hour) else [],
+        "flags": (["🔥 potente"] if any(c["potente"] for c in per_hour) else [])
+                 + ([PICADO_FLAG] if any(c["picado"] for c in per_hour) else []),
         "from": window[0],
         "to": window[1],
     }

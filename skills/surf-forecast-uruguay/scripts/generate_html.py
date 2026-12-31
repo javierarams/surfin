@@ -39,7 +39,7 @@ from typing import Any
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
-from score_spots import SLOTS, slot_of, with_waves_from
+from score_spots import PICADO_FLAG, SLOTS, slot_of, with_waves_from
 
 
 CARDINALS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
@@ -852,11 +852,13 @@ def render_slot_grid(summaries: dict, views: list[dict], dates: list[str]) -> st
                 cells.append(f'<td class="{cls}" title="{esc(when)}: sin puntaje"><b>–</b></td>')
                 continue
             score = slot.get("score") or 0
+            note = " · picado" if PICADO_FLAG in (slot.get("flags") or []) else ""
             cls = " ".join([rating_class(score), on(date)]
                            + [f"best-{v}" for v in marks.get((date, key), [])]).split()
-            label_go = f"{when} ({slot_hours(slot)}): {score}. Ver sus horas en la tabla de Windguru"
+            label_go = (f"{when} ({slot_hours(slot)}): {score}{note}. "
+                        "Ver sus horas en la tabla de Windguru")
             cells.append(f'<td class="{" ".join(cls)}" title="{esc(when)} ({esc(slot_hours(slot))}): '
-                         f'{score}"><button type="button" class="go" data-go-d="{esc(date)}" '
+                         f'{score}{note}"><button type="button" class="go" data-go-d="{esc(date)}" '
                          f'data-go-s="{key}" aria-label="{esc(label_go)}"><b>{score}</b></button></td>')
         rows.append(f'<tr><th scope="row">{label}</th>{"".join(cells)}</tr>')
     return (f'<table class="slots"><caption class="sr-only">Puntaje por franja y día</caption>'
@@ -978,6 +980,11 @@ def render_spot(spot: dict, summaries: dict, views: list[dict], dates: list[str]
         opt.append(f'swell <strong>{esc(", ".join(spot["swell_optimo"]))}</strong>{also}')
     if opt:
         body.append(f'<p class="opt">Ideal: {" · ".join(opt)}</p>')
+    picado = spot.get("picado")
+    if picado:
+        body.append(f'<p class="opt">Picado: viento <strong>{esc(", ".join(picado["viento"]))}'
+                    f'</strong> desde {picado["viento_min_kt"]:g} kt con ola desde '
+                    f'{picado["ola_min_m"]:g} m</p>')
     week = summaries.get(VIEW_DEFAULT)
     if week and week.get("days"):
         body.append(render_slot_grid(summaries, views, dates))

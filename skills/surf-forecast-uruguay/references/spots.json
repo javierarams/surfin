@@ -107,6 +107,15 @@
       "SSE",
       "E"
     ],
+    "picado": {
+      "viento": [
+        "SSE",
+        "S",
+        "SSO"
+      ],
+      "viento_min_kt": 15,
+      "ola_min_m": 1.5
+    },
     "windguru_id": "1911",
     "windguru_url": "https://www.windguru.cz/1911",
     "valoracion": 2,
