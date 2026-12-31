@@ -196,6 +196,104 @@ class ScoreTest(unittest.TestCase):
         self.assertIn("atlantida: station 259217", res.stderr)
 
 
+# Playa Honda (Windguru 1911), Wednesday 30/12/2026, tarde (12:00 to sunset 19:57): a southerly
+# storm's chop that people surfed (Lineup camera 17:54: 1.8 m 8 s S, wind 51 km/h S). Wind S
+# 18.7 kt mean (max 20.6), waves up to 1.92 m at 6-8 s from SSE, as Windguru forecast them.
+HONDA_30_12_TARDE = [
+    # local, wind kt, wind deg, wave m, period s, wave deg
+    ("12:00", 18.0, 174, 1.52, 6.2, 167),
+    ("13:00", 19.8, 171, 1.68, 6.8, 166),
+    ("14:00", 20.6, 175, 1.79, 7.2, 166),
+    ("15:00", 18.2, 171, 1.83, 7.4, 165),
+    ("16:00", 19.1, 175, 1.88, 7.9, 164),
+    ("17:00", 19.0, 177, 1.92, 8.1, 165),
+    ("18:00", 19.3, 179, 1.89, 8.1, 165),
+    ("19:00", 15.6, 176, 1.84, 7.9, 166),
+]
+
+
+def storm_day(rows=HONDA_30_12_TARDE) -> dict:
+    return {"date": "2026-12-30", "weekday": "wednesday", "hours": [
+        {"local": local, "wind_kt": kt, "wind_dir": wdir,
+         "wind_card": parse_windguru.deg_to_cardinal(wdir), "swell_m": m,
+         "swell_period_s": per, "swell_dir": sdir,
+         "swell_card": parse_windguru.deg_to_cardinal(sdir)}
+        for local, kt, wdir, m, per, sdir in rows]}
+
+
+def all_spots() -> list[dict]:
+    with open(SKILL / "references" / "spots.json") as f:
+        return json.load(f)
+
+
+def spot(slug: str) -> dict:
+    return next(s for s in all_spots() if s["slug"] == slug)
+
+
+class PicadoTest(unittest.TestCase):
+    """A spot with a "picado" setting surfs a southerly storm's chop: in those hours the onshore
+    wind does not subtract and the waves score by height, whatever their period."""
+
+    def score(self, spot: dict, day: dict | None = None) -> dict:
+        return score_spots.score_spot_day(spot, day or storm_day(), "05:39", "19:57")["slots"]["tarde"]
+
+    def test_playa_honda_30_12_afternoon_is_surfable_picado(self):
+        honda = spot("playa-honda")
+        before = self.score({k: v for k, v in honda.items() if k != "picado"})
+        self.assertEqual(before["components"], {"wind": -20, "swell_dir": 30, "wave": 4})
+        self.assertEqual((before["score"], before["surfable"]), (14, False))
+        self.assertEqual(before["wind"], "S 18.7kt (max 20.6kt)")
+        self.assertEqual(before["swell"], "1.92m / 8.1s SSE")
+
+        after = self.score(honda)
+        self.assertEqual(after["components"], {"wind": 0, "swell_dir": 30, "wave": 30})
+        self.assertEqual((after["score"], after["rating"], after["surfable"]), (60, "mid", True))
+        self.assertEqual(after["flags"], [score_spots.PICADO_FLAG])
+
+    def test_a_spot_without_the_setting_is_unchanged(self):
+        pocitos = spot("playa-pocitos")
+        self.assertNotIn("picado", pocitos)
+        slot = self.score(pocitos)
+        self.assertEqual(slot["components"], {"wind": -20, "swell_dir": 30, "wave": 4})
+        self.assertEqual((slot["score"], slot["flags"]), (14, []))
+        honda = spot("playa-honda")
+        self.assertEqual([s["slug"] for s in all_spots() if "picado" in s], ["playa-honda"])
+        self.assertEqual((honda["viento_optimo"], honda["swell_optimo"]),
+                         (["O", "SO", "N", "NO"], ["SSE", "E"]))
+
+    def test_below_the_thresholds_scoring_is_unchanged(self):
+        honda = spot("playa-honda")
+        plain = {k: v for k, v in honda.items() if k != "picado"}
+        calm = [(t, 14.9, w, m, p, d) for t, _, w, m, p, d in HONDA_30_12_TARDE]
+        small = [(t, k, w, 1.49, p, d) for t, k, w, _, p, d in HONDA_30_12_TARDE]
+        offdir = [(t, k, 112, m, p, d) for t, k, _, m, p, d in HONDA_30_12_TARDE]
+        for rows in (calm, small, offdir):
+            day = storm_day(rows)
+            self.assertEqual(self.score(honda, day), self.score(plain, day))
+            self.assertEqual(self.score(honda, day)["flags"], [])
+
+    def test_picado_never_lowers_a_score(self):
+        honda = spot("playa-honda")
+        # SSO is one step from the optimal SO (+20) and 13 s is a real swell (+30).
+        rows = [(t, 22, 202, 1.8, 13, 165) for t, *_ in HONDA_30_12_TARDE]
+        slot = self.score(honda, storm_day(rows))
+        self.assertEqual(slot["components"], {"wind": 20, "swell_dir": 30, "wave": 30})
+        self.assertNotIn(score_spots.PICADO_FLAG, slot["flags"])
+
+    def test_card_says_the_score_comes_from_picado(self):
+        honda = spot("playa-honda")
+        row = score_spots.score_spot_day(honda, storm_day(), "05:39", "19:57")
+        scored = {"by_day": [{"date": "2026-12-30", "weekday": "wednesday", "best": [row]}]}
+        html = generate_html.render_html(scored, {"stations": {}}, {honda["slug"]: honda},
+                                         "2026-12-30 06:00", 7)
+        card = html[html.index('id="spot-playa-honda"'):]
+        card = card[:card.index("</article>")]
+        self.assertIn('<p class="flags">🌊 picado</p>', card)
+        self.assertIn("tarde (12:00–19:57): 60 · picado", card)
+        self.assertIn('<p class="opt">Picado: viento <strong>SSE, S, SSO</strong> desde 15 kt '
+                      'con ola desde 1.5 m</p>', card)
+
+
 class WaveStationTest(unittest.TestCase):
     """Atlántida (259217) has no wave forecast on Windguru and takes its waves from wave_station."""
 
