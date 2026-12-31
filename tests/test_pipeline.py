@@ -30,6 +30,7 @@ sys.path.insert(0, str(SCRIPTS))
 import generate_html  # noqa: E402
 import parse_windguru  # noqa: E402
 import score_spots  # noqa: E402
+import spot_maps  # noqa: E402
 
 HAS_PLAYWRIGHT = importlib.util.find_spec("playwright") is not None
 if HAS_PLAYWRIGHT:
@@ -526,6 +527,115 @@ class EndToEndTest(unittest.TestCase):
         self.assertTrue(all(set(r["slots"]) <= {"manana", "tarde"} and r["slots"] for r in rows))
 
 
+class MapTest(unittest.TestCase):
+    """Each card shows its spot's satellite map with the ideal wind and swell sectors, and the
+    station table's hour headers carry the wind and waves the map's live arrows draw."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spots = spots_for("313168", "259217")
+        with open(SKILL / "references" / "spots.json") as f:
+            cls.all_spots = json.load(f)
+        with open(SKILL / "references" / "maps.json") as f:
+            cls.maps = json.load(f)
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            (t / "raw.json").write_text(json.dumps(load_fixture()))
+            (t / "spots.json").write_text(json.dumps(cls.spots))
+            normalized = run("parse_windguru.py", str(t / "raw.json"))
+            (t / "normalized.json").write_text(normalized.stdout)
+            cls.normalized = json.loads(normalized.stdout)
+            scored = run("score_spots.py", str(t / "normalized.json"), str(t / "spots.json"),
+                         "--top", "0")
+            (t / "scored.json").write_text(scored.stdout)
+            (t / "site").mkdir()
+            html_run = run("generate_html.py", str(t / "scored.json"), str(t / "normalized.json"),
+                           str(t / "spots.json"), "--out", str(t / "site" / "index.html"))
+            assert html_run.returncode == 0, html_run.stderr
+            cls.html = (t / "site" / "index.html").read_text(encoding="utf-8")
+            cls.copied = sorted(p.name for p in (t / "site" / "maps").iterdir())
+
+    def card(self, slug: str) -> str:
+        card = self.html[self.html.index(f'id="spot-{slug}"'):]
+        return card[:card.index("</article>")]
+
+    def section(self, station_id: str) -> str:
+        start = self.html.index(f'id="st-canelones-{station_id}"')
+        return self.html[start:self.html.index("</section>", start)]
+
+    def test_every_spot_has_a_map_image(self):
+        self.assertEqual(sorted(self.maps), sorted(s["slug"] for s in self.all_spots))
+        for slug, entry in self.maps.items():
+            self.assertTrue(-36 < entry["lat"] < -33 and -59 < entry["lon"] < -53, slug)
+            self.assertTrue(entry["src"], slug)
+            self.assertEqual((entry["z"], entry["size"]), (15, 1024), slug)
+            self.assertTrue(3.5 < entry["m_per_px"] < 4.1, slug)
+            image = SKILL / "assets" / "maps" / f"{slug}.webp"
+            self.assertTrue(image.exists(), slug)
+            data = image.read_bytes()
+            self.assertEqual((data[:4], data[8:12]), (b"RIFF", b"WEBP"), slug)
+            self.assertLess(len(data), 200_000, slug)
+
+    def test_card_shows_its_map_lazily_with_north_up_and_the_attribution(self):
+        for spot in self.spots:
+            card = self.card(spot["slug"])
+            self.assertIn(f'<img src="maps/{spot["slug"]}.webp" width="800" height="800" '
+                          'loading="lazy" decoding="async"', card)
+            self.assertIn("con el norte arriba", card)
+            self.assertIn("Sectores: de dónde vienen. Flechas: hacia dónde van.", card)
+            self.assertLess(card.index('class="spotmap"'), card.index('class="slots"'))
+        self.assertIn("Imágenes: Esri, Maxar, Earthstar Geographics y la comunidad de usuarios "
+                      "de GIS", self.html)
+        self.assertEqual(self.copied, sorted(f'{s["slug"]}.webp' for s in self.spots))
+
+    def test_ideal_sectors_are_the_spots_viento_and_swell_optimo(self):
+        def indices(cards):
+            return [spot_maps.card_index(c) for c in cards]
+        for spot in self.spots:
+            card = self.card(spot["slug"])
+            wind = [int(i) for i in re.findall(r'class="sec wd" data-i="(\d+)"', card)]
+            swell = [int(i) for i in re.findall(r'class="sec sw" data-i="(\d+)"', card)]
+            self.assertEqual(wind, indices(spot["viento_optimo"]), spot["slug"])
+            self.assertEqual(swell, indices(spot["swell_optimo"]), spot["slug"])
+            self.assertIn(f'data-wind="{" ".join(map(str, wind))}"', card)
+            self.assertIn(f'data-swell="{" ".join(map(str, swell))}"', card)
+        self.assertEqual(indices(["N", "SO", "O", "NO", "ONO", "SSE"]), [0, 10, 12, 14, 13, 7])
+
+    def test_hour_headers_carry_the_hours_wind_and_waves(self):
+        for sid, wave_sid in (("313168", "313168"), ("259217", "313168")):
+            section = self.section(sid)
+            heads = re.findall(r'<th scope="col"(?: class="n")? data-d="([^"]+)"(?: data-s="[^"]+")?'
+                               r'((?: data-(?:wd|wk|sd|sm|sp)="[^"]*")*)>(\d\d)</th>', section)
+            self.assertTrue(heads, sid)
+            wind = {(d["date"], h["local"][:2]): h
+                    for d in self.normalized["stations"][sid]["days"] for h in d["hours"]}
+            waves = {(d["date"], h["local"][:2]): h
+                     for d in self.normalized["stations"][wave_sid]["days"] for h in d["hours"]}
+            checked = 0
+            for date, attrs, hour in heads:
+                got = dict(re.findall(r'data-(\w+)="([^"]*)"', attrs))
+                w, s = wind[(date, hour)], waves.get((date, hour), {})
+                self.assertLessEqual(abs(float(got["wd"]) - w["wind_dir"]), .5, (sid, date, hour))
+                self.assertEqual(got["wk"], generate_html.fmt_num(w["wind_kt"], 0))
+                if s.get("swell_dir") is not None:
+                    self.assertLessEqual(abs(float(got["sd"]) - s["swell_dir"]), .5, (sid, date, hour))
+                    self.assertEqual(float(got["sm"]), float(generate_html.fmt_num(s["swell_m"], 1)))
+                    self.assertEqual(float(got["sp"]), float(generate_html.fmt_num(s["swell_period_s"], 0)))
+                    checked += 1
+            self.assertTrue(checked, sid)
+
+    def test_page_script_drives_the_maps_from_the_table_and_the_dial(self):
+        self.assertEqual(self.html.count('class="dial-track" role="slider"'), len(self.spots))
+        for hook in ("table.addEventListener('pointerover'", "table.addEventListener('click'",
+                     "closest('button.go')", "td.best-' + view + ' button.go'",
+                     "attributeFilter: ['data-view']", "scroll-snap-type: x mandatory"):
+            self.assertIn(hook, self.html)
+
+    def test_spot_without_a_map_has_no_figure(self):
+        spot = dict(self.spots[0], slug="sin-mapa")
+        self.assertEqual(spot_maps.render_map(spot, None, "Sin mapa"), "")
+
+
 class DepartmentTest(unittest.TestCase):
     def setUp(self):
         with open(SKILL / "references" / "spots.json") as f:
@@ -580,7 +690,8 @@ class ScoreToHoursTest(unittest.TestCase):
 
     def hour_heads(self, section: str) -> list[tuple[str, str | None, str]]:
         return [(m.group(1), m.group(3), m.group(4)) for m in re.finditer(
-            r'<th scope="col"(?: class="n")? data-d="([^"]+)"( data-s="([^"]+)")?>(\d\d)</th>',
+            r'<th scope="col"(?: class="n")? data-d="([^"]+)"( data-s="([^"]+)")?'
+            r'(?: data-(?:wd|wk|sd|sm|sp)="[^"]*")*>(\d\d)</th>',
             section)]
 
     def test_every_hour_column_names_its_date_and_slot(self):

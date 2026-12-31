@@ -4,7 +4,7 @@
 Inputs:
   scored.json     — output of score_spots.py (by_day → best[] per day)
   normalized.json — output of parse_windguru.py (with wave model merged in)
-  spots.json      — references/spots.json (40 spots metadata)
+  spots.json      — references/spots.json (spots metadata)
 
 Output (stdout, or --out FILE): a self-contained HTML page with one tab per
 department (Montevideo, Canelones, Maldonado, Rocha). Each tab lists every spot
@@ -15,7 +15,9 @@ Windguru-style table, drawn once, with the scored slots marked, followed by a
 fold-out pair of Windy maps, waves and wind, at the station's point, under a timeline of
 every hour from 05:00 to 20:00 of the station's forecast days that moves both maps to the
 hour picked. A station read by several spots is labelled as shared and names them all,
-including spots of other departments. A second row under the tabs, "Todos" and
+including spots of other departments. Each card shows the spot's satellite map with its ideal
+wind and swell and live arrows for the hour picked on the table or the map's dial (spot_maps.py);
+the images are copied into a maps/ folder next to --out. A second row under the tabs, "Todos" and
 each balneario of the open department, narrows its ranking and cards to one balneario.
 
 Tokens-saving design: this script does NOT echo any data to stdout besides the
@@ -39,6 +41,7 @@ from typing import Any
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
+import spot_maps
 from score_spots import PICADO_FLAG, SLOTS, slot_of, with_waves_from
 
 
@@ -58,6 +61,8 @@ REGION_DEPARTMENT = {"Costa de Oro": "Canelones"}
 SLOT_LABELS = {key: label for key, label, *_ in SLOTS}
 
 VIEW_DEFAULT = "semana"
+
+MAPS = spot_maps.load_maps()  # slug → map point and frame (references/maps.json)
 
 
 def esc(s: Any) -> str:
@@ -985,6 +990,7 @@ def render_spot(spot: dict, summaries: dict, views: list[dict], dates: list[str]
         body.append(f'<p class="opt">Picado: viento <strong>{esc(", ".join(picado["viento"]))}'
                     f'</strong> desde {picado["viento_min_kt"]:g} kt con ola desde '
                     f'{picado["ola_min_m"]:g} m</p>')
+    body.append(spot_maps.render_map(spot, MAPS.get(spot.get("slug")), spot_name(spot)))
     week = summaries.get(VIEW_DEFAULT)
     if week and week.get("days"):
         body.append(render_slot_grid(summaries, views, dates))
@@ -1034,7 +1040,8 @@ def render_chart(station: dict, max_days: int) -> str:
     def hour_th(i: int, date: str, h: dict) -> str:
         cls = ' class="n"' if night[i] else ""
         slot = f' data-s="{slots[i]}"' if slots[i] else ""
-        return f'<th scope="col"{cls} data-d="{esc(date)}"{slot}>{esc(h["local"][:2])}</th>'
+        return (f'<th scope="col"{cls} data-d="{esc(date)}"{slot}{spot_maps.hour_attrs(h)}>'
+                f'{esc(h["local"][:2])}</th>')
 
     hour_cells = "".join(hour_th(i, date, h) for i, (date, h) in enumerate(hours))
     runs: list[list] = []
@@ -1642,7 +1649,7 @@ def render_html(scored: dict, normalized: dict, spots_by_slug: dict,
 <meta name="description" content="Pronóstico de surf para las playas de Uruguay, por departamento, con datos de Windguru."/>
 <title>Surf Uruguay · Pronóstico</title>
 <script>{head_js}</script>
-<style>{CSS}</style>
+<style>{CSS}{spot_maps.MAP_CSS}</style>
 </head>
 <body>
 <header class="hero">
@@ -1671,6 +1678,8 @@ def render_html(scored: dict, normalized: dict, spots_by_slug: dict,
     <p>Datos: <a href="https://www.windguru.cz" target="_blank" rel="noopener">windguru.cz</a> ·
        Puntaje propio por franja, con luz de día: mañana 6–12 h y tarde 12–21 h.
        Viento (40), dirección de swell (30), tamaño de ola (30).</p>
+    <p>Mapas: {esc(spot_maps.ATTRIBUTION)} (Esri World Imagery). Viento y swell en convención
+       meteorológica: de dónde vienen.</p>
     <p class="legend"><span><span class="pill rt-good">70+</span>bueno</span>
        <span><span class="pill rt-mid">50–69</span>moderado</span>
        <span><span class="pill rt-low">30–49</span>flojo</span>
@@ -1678,6 +1687,7 @@ def render_html(scored: dict, normalized: dict, spots_by_slug: dict,
   </div>
 </footer>
 <script>{tabs_js}</script>
+<script>{spot_maps.MAP_JS}</script>
 </body>
 </html>"""
 
@@ -1711,6 +1721,7 @@ def main(argv: list[str]) -> int:
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
             f.write(html_out)
+        spot_maps.copy_maps(args.out, [s for s in spots_by_slug if s in MAPS])
         # Print only the absolute path on stdout — token-friendly for the LLM
         print(os.path.abspath(args.out))
     else:

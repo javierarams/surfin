@@ -26,9 +26,9 @@ every hour the rest of the day (cron `23 0-7,15-23 * * *`), and each run first a
 `.github/scripts/report_due.py` whether the day's report is due: it is from 05:30 Uruguay time
 until the `docs/index.html` on `main` says it was generated at or after 05:30 that day. The first run past
 that time builds; the others stop after that check, and a failed build is retried by the next run.
-A build runs the tests, builds the report with `--no-cache`, commits `docs/index.html` to `main`
-when it changed, and asks Pages to rebuild, because a push made with the workflow's `GITHUB_TOKEN`
-does not start the Pages build on its own.
+A build runs the tests, builds the report with `--no-cache`, commits `docs/index.html` and
+`docs/maps/` to `main` when they changed, and asks Pages to rebuild, because a push made with the
+workflow's `GITHUB_TOKEN` does not start the Pages build on its own.
 
 To refresh the page now, run the workflow by hand from the Actions tab ("Daily report", "Run
 workflow") or with the GitHub CLI. A manual run always builds, unless `if_due` is set, which makes
@@ -45,10 +45,15 @@ To build and publish it locally instead, from the repository root on an up-to-da
 
 ```bash
 bash skills/surf-forecast-uruguay/scripts/run_surf_html.sh --no-cache --out docs/index.html
-git add docs/index.html
+git add docs/index.html docs/maps
 git commit -m "chore: refresh surf report"
 git push
 ```
+
+The cards' satellite maps are served from `docs/maps/`, which the build fills from
+`skills/surf-forecast-uruguay/assets/maps/` (it rewrites only changed images), so commit that folder
+too when a spot's map is added or changed (`scripts/render_maps.py` draws it from
+`references/maps.json`).
 
 `--no-cache` reads every station fresh from Windguru. If any station cannot be read, the script
 exits non-zero, names each station and the cause, and leaves `docs/index.html` untouched, so the
