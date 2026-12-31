@@ -42,6 +42,10 @@ Scoring (per spot, per hour):
 Threshold: slot score ≥ 50 AND the slot's max swell > 0.3 m
 Rating: ✅ good ≥70   ⚠️ mid 50–69   ❌ bad <50
 
+A spot whose beach makes surfable waves of a shorter swell may set "ola_periodo_min_s" in
+spots.json (only La Aguada for now): the period its waves need for the +15 of the wave size
+rule, in place of 8 s. The +30 and "🔥 potente" rules keep their periods.
+
 Every spot is scored against the station in its own windguru_id. A spot whose station has no
 wave forecast may name another station in "wave_station": its hours then take the swell fields
 from that station's hour at the same local time, while wind stays with windguru_id. If
@@ -120,7 +124,13 @@ def score_swell_dir(forecast_card: str | None, optimal: list[str]) -> int:
     return 0
 
 
-def score_wave(height_m: float | None, period_s: float | None) -> tuple[int, list[str]]:
+MIN_PERIOD_S = 8
+
+
+def score_wave(height_m: float | None, period_s: float | None,
+               min_period_s: float = MIN_PERIOD_S) -> tuple[int, list[str]]:
+    """Wave size points and flags; min_period_s is the period the +15 needs (see
+    "ola_periodo_min_s")."""
     flags: list[str] = []
     if height_m is None or period_s is None:
         return 0, flags
@@ -129,7 +139,7 @@ def score_wave(height_m: float | None, period_s: float | None) -> tuple[int, lis
         return 30, flags
     if height_m > 1.0 and period_s > 10:
         return 30, flags
-    if height_m > 0.5 and period_s > 8:
+    if height_m > 0.5 and period_s > min_period_s:
         return 15, flags
     return 0, flags
 
@@ -172,7 +182,8 @@ def score_hour(spot: dict, hour: dict) -> dict:
     wave = None
     potente = False
     if hour.get("swell_m") is not None and hour.get("swell_period_s") is not None:
-        wave, flags = score_wave(hour["swell_m"], hour["swell_period_s"])
+        wave, flags = score_wave(hour["swell_m"], hour["swell_period_s"],
+                                 spot.get("ola_periodo_min_s", MIN_PERIOD_S))
         potente = bool(flags)
     return {
         "wind": (score_wind(hour["wind_card"], spot.get("viento_optimo", []))

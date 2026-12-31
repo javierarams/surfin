@@ -281,6 +281,46 @@ class WaveStationTest(unittest.TestCase):
         self.assertIn("atlantida: wave station 212902", scored.stderr)
 
 
+class WavePeriodTest(unittest.TestCase):
+    """A spot with "ola_periodo_min_s" scores the +15 of the wave size rule from that period."""
+
+    # La Aguada (119340) on 31/12/2026, 06-12, GFS 13 km + GFS-Wave 25 km of 06 UTC: Lineup's
+    # camera page showed 0.8-1.1 m at the spot (1.6 m, 8 s, S offshore) and a terral wind.
+    AGUADA_MORNING = [("06:00", "SW", 1.87, 8.1), ("07:00", "SW", 1.8, 8.0),
+                      ("08:00", "SW", 1.72, 7.9), ("09:00", "WSW", 1.67, 7.9),
+                      ("10:00", "SW", 1.64, 7.8), ("11:00", "SW", 1.62, 7.8)]
+
+    def aguada(self) -> dict:
+        with open(SKILL / "references" / "spots.json") as f:
+            return next(s for s in json.load(f) if s["slug"] == "la-aguada")
+
+    def test_shorter_period_gets_the_minimum_wave_points(self):
+        self.assertEqual(score_spots.score_wave(1.8, 7.9), (0, []))
+        self.assertEqual(score_spots.score_wave(1.8, 7.9, 7), (15, []))
+        self.assertEqual(score_spots.score_wave(1.8, 7.0, 7), (0, []))
+        self.assertEqual(score_spots.score_wave(0.5, 7.9, 7), (0, []))
+
+    def test_the_larger_wave_rules_keep_their_periods(self):
+        self.assertEqual(score_spots.score_wave(1.2, 9.5, 7), (15, []))
+        self.assertEqual(score_spots.score_wave(1.6, 11.5, 7), (30, []))
+        self.assertEqual(score_spots.score_wave(1.6, 12.5, 7), (30, ["🔥 potente"]))
+
+    def test_la_aguada_needs_7_s(self):
+        self.assertEqual(self.aguada()["ola_periodo_min_s"], 7)
+
+    def test_la_aguada_morning_of_31_12_scores_its_waves(self):
+        hours = [{"local": t, "wind_kt": 12.5, "wind_dir": 225, "wind_card": wind,
+                  "swell_m": m, "swell_period_s": s, "swell_dir": 163, "swell_card": "SSE"}
+                 for t, wind, m, s in self.AGUADA_MORNING]
+        spot = self.aguada()
+        row = score_spots.score_spot_day(spot, {"hours": hours}, "05:29", "19:49")
+        self.assertEqual(row["components"], {"wind": 37, "swell_dir": 0, "wave": 15})
+        self.assertEqual((row["score"], row["rating"], row["surfable"]), (52, "mid", True))
+        del spot["ola_periodo_min_s"]
+        row = score_spots.score_spot_day(spot, {"hours": hours}, "05:29", "19:49")
+        self.assertEqual(row["components"], {"wind": 37, "swell_dir": 0, "wave": 3})
+
+
 class EndToEndTest(unittest.TestCase):
     def test_report_from_captured_windguru_data(self):
         with tempfile.TemporaryDirectory() as tmp:

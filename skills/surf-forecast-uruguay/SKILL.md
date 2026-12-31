@@ -179,7 +179,7 @@ For each spot in `references/spots.json` × each forecast day × each slot:
 - Within 1 step → +15
 
 ### Wave size (30 pts)
-- height > 0.5 m AND period > 8 s → +15 (minimum surfable)
+- height > 0.5 m AND period > 8 s → +15 (minimum surfable); a spot with `ola_periodo_min_s` in `spots.json` (only La Aguada, 7 s) needs that period instead of 8 s, because its beach makes surfable waves of a shorter swell
 - height > 1.0 m AND period > 10 s → +30 (good)
 - height > 1.5 m AND period > 12 s → +30 + flag "🔥 potente"
 
@@ -250,6 +250,7 @@ All 54 spots with their optimal conditions are in `references/spots.json`. Key f
 - `swell_optimo`: list of preferred swell directions
 - `balneario`: the balneario (or Montevideo barrio) the spot belongs to; for spots with a `lineup_url` it is the locality in that URL
 - `windguru_id`: Windguru spot ID the spot is scored against
+- `ola_periodo_min_s` (optional): the swell period, in seconds, the spot's waves need for the +15 of "Wave size" (8 s without it)
 - `valoracion`: quality rating 1-5
 - `notas`: important context
 - `lineup_url`: the spot's page on [Lineup](https://lineup.surf), taken from Lineup's own spot listing (`https://lineup.surf/sitemap.xml`); absent when Lineup has no page for the spot. Never guess one.
