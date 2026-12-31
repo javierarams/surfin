@@ -83,10 +83,11 @@ jobs:
       - id: commit
         name: Commit report
         run: |
-          git diff --quiet -- docs/index.html && exit 0
+          git add -A -- docs/maps
+          git diff --quiet HEAD -- docs/index.html docs/maps && exit 0
           git config user.name "Javier Aramberri"
           git config user.email "javieraramberri37@gmail.com"
-          git commit -m "chore: refresh surf report" -- docs/index.html
+          git commit -m "chore: refresh surf report" -- docs/index.html docs/maps
           git pull --rebase origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"
           echo "pushed=true" >> "$GITHUB_OUTPUT"

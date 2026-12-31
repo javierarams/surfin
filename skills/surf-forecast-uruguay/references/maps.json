@@ -1,0 +1,434 @@
+{
+ "playa-pocitos": {
+  "lat": -34.91453,
+  "lon": -56.14442,
+  "src": "OSM natural=beach «Playa Pocitos»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9174
+ },
+ "playa-buceo": {
+  "lat": -34.90002,
+  "lon": -56.1192,
+  "src": "OSM natural=beach «Playa del Buceo»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9181
+ },
+ "la-pantalla": {
+  "lat": -34.8966,
+  "lon": -56.0996,
+  "src": "OSM amenity=cafe «La Pantalla» (Rambla y Míchigan), playa enfrente (extremo E de Playa Malvín)",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9183
+ },
+ "playa-honda": {
+  "lat": -34.89605,
+  "lon": -56.09181,
+  "src": "OSM natural=beach «Playa Honda»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9183
+ },
+ "playa-carrasco": {
+  "lat": -34.88676,
+  "lon": -56.04042,
+  "src": "OSM natural=beach «Playa Carrasco»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9188
+ },
+ "santa-lucia-del-este": {
+  "lat": -34.79283,
+  "lon": -55.53809,
+  "src": "OSM natural=beach «Playa Santa Lucía del Este»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9232
+ },
+ "arroyo-pando": {
+  "lat": -34.79624,
+  "lon": -55.86217,
+  "src": "OSM waterway=river «Arroyo Pando», nodo de desembocadura",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9231
+ },
+ "atlantida": {
+  "lat": -34.78092,
+  "lon": -55.75673,
+  "src": "OSM natural=beach «Playa Brava» (Atlántida); notas surfin: «Orientación S»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9238
+ },
+ "parque-del-plata": {
+  "lat": -34.76749,
+  "lon": -55.7115,
+  "src": "OSM waterway=river «Arroyo Solís Chico», nodo de desembocadura",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9244
+ },
+ "cuchilla-alta": {
+  "lat": -34.79608,
+  "lon": -55.50098,
+  "src": "OSM natural=beach «Playa Cuchilla Alta»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9231
+ },
+ "balneario-argentino": {
+  "lat": -34.79263,
+  "lon": -55.44612,
+  "src": "OSM natural=beach «Playa Balneario Argentino»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9232
+ },
+ "jaureguiberry": {
+  "lat": -34.79059,
+  "lon": -55.41651,
+  "src": "OSM natural=beach «Playa Jaureguiberry»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9233
+ },
+ "solis": {
+  "lat": -34.79651,
+  "lon": -55.39016,
+  "src": "OSM natural=beach «Balneario Solís»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9231
+ },
+ "san-francisco-piriapolis": {
+  "lat": -34.89084,
+  "lon": -55.268,
+  "src": "OSM natural=beach «San Francisco»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9186
+ },
+ "punta-colorada-piriapolis": {
+  "lat": -34.9012361,
+  "lon": -55.2477044,
+  "src": "OSM natural=beach «Punta Colorada»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9181
+ },
+ "faroleta-piriapolis": {
+  "lat": -34.90372,
+  "lon": -55.26022,
+  "src": "OSM seamark light_minor «Punta Colorada navigational aide light» (la faroleta), punta de Punta Colorada",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9179
+ },
+ "punta-negra-piriapolis": {
+  "lat": -34.8933746,
+  "lon": -55.2138891,
+  "src": "OSM natural=beach «Punta Negra»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9184
+ },
+ "corralitos-piriapolis": {
+  "lat": -34.9,
+  "lon": -55.22,
+  "src": "sin nombre en OSM: coordenada de la station Windguru «Corralitos» (cae en Playa Punta Negra) - baja confianza",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9181
+ },
+ "el-chileno": {
+  "lat": -34.91223,
+  "lon": -55.01492,
+  "src": "OSM natural=cape «Punta del Chileno» (Punta Ballena, lado bahía de Maldonado)",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9175
+ },
+ "la-virgen": {
+  "lat": -34.96451,
+  "lon": -54.9404,
+  "src": "OSM historic=wayside_shrine «Nuestra Señora de la Candelaria» (la Virgen), junto a Punta del Vapor",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.915
+ },
+ "el-emir": {
+  "lat": -34.96293,
+  "lon": -54.94003,
+  "src": "OSM natural=beach «El Emir»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9151
+ },
+ "los-dedos": {
+  "lat": -34.95789,
+  "lon": -54.93729,
+  "src": "OSM tourism=attraction «La Mano» (Los Dedos, Parada 1 Brava)",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9154
+ },
+ "la-olla": {
+  "lat": -34.96,
+  "lon": -54.9385,
+  "src": "sin nombre en OSM: Brava entre Los Dedos y El Emir (station compartida con Los Dedos) - aproximada",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9153
+ },
+ "la-plage": {
+  "lat": -34.944275,
+  "lon": -54.914525,
+  "src": "sin nombre en OSM: coordenada de la station Windguru «La Plage» (Brava, San Rafael) - aproximada",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.916
+ },
+ "zorba": {
+  "lat": -34.9485,
+  "lon": -54.9215,
+  "src": "aproximada: surf-forecast.com (34,95 S 54,92 O) y Sandee («Parada 7 Brava»)",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9158
+ },
+ "boca-de-la-barra": {
+  "lat": -34.91458,
+  "lon": -54.86406,
+  "src": "OSM natural=beach «De la Boca» (desembocadura Arroyo Maldonado)",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9174
+ },
+ "posta-del-cangrejo": {
+  "lat": -34.91676,
+  "lon": -54.85859,
+  "src": "OSM natural=beach «La Posta Del Cangrejo»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9173
+ },
+ "montoya": {
+  "lat": -34.91331,
+  "lon": -54.84465,
+  "src": "OSM natural=beach «Montoya»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9175
+ },
+ "bikini": {
+  "lat": -34.907472,
+  "lon": -54.829331,
+  "src": "sin nombre en OSM: station Windguru «Bikini», al O de Punta Manantiales (OSM cape) - aproximada",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9178
+ },
+ "el-pepe": {
+  "lat": -34.842634,
+  "lon": -54.6727672,
+  "src": "guiadesurfing «Cómo llegar», llevado al punto más cercano de la costa de OSM",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9209
+ },
+ "jose-ignacio": {
+  "lat": -34.84627,
+  "lon": -54.63282,
+  "src": "OSM man_made=lighthouse «Faro de José Ignacio» (notas: «Derechas frente al faro»)",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9207
+ },
+ "corumba": {
+  "lat": -34.6595,
+  "lon": -54.1955,
+  "src": "OSM tourism=hotel «Posada del Corumba», playa enfrente - aproximada",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9296
+ },
+ "los-botes": {
+  "lat": -34.66236,
+  "lon": -54.176,
+  "src": "OSM natural=beach «Playa Los Botes»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9294
+ },
+ "zanja-honda": {
+  "lat": -34.663814,
+  "lon": -54.185008,
+  "src": "sin nombre en OSM: station Windguru «Zanja Honda» (entre Los Botes y Corumbá) - aproximada",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9294
+ },
+ "la-mula": {
+  "lat": -34.6604241,
+  "lon": -54.1807401,
+  "src": "guiadesurfing «Cómo llegar»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9295
+ },
+ "la-balconada": {
+  "lat": -34.66469,
+  "lon": -54.1653,
+  "src": "OSM natural=beach «Playa La Balconada»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9293
+ },
+ "la-aguada": {
+  "lat": -34.6444,
+  "lon": -54.15324,
+  "src": "OSM natural=beach «Playa La Aguada»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9303
+ },
+ "playa-del-barco": {
+  "lat": -34.59586,
+  "lon": -54.1246,
+  "src": "OSM natural=beach «Playa del Barco» (La Pedrera)",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9326
+ },
+ "el-desplayado": {
+  "lat": -34.589481,
+  "lon": -54.120369,
+  "src": "sin nombre en OSM: station Windguru «El Desplayado», al N de Punta Rubia (OSM cape) - aproximada",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9329
+ },
+ "playa-sur-cabo-polonio": {
+  "lat": -34.40375,
+  "lon": -53.79489,
+  "src": "OSM natural=beach «Playa Sur» (Cabo Polonio)",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9416
+ },
+ "playa-calavera-cabo-polonio": {
+  "lat": -34.3964555,
+  "lon": -53.7809831,
+  "src": "OSM natural=beach «La Calavera»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.942
+ },
+ "valizas": {
+  "lat": -34.3349359,
+  "lon": -53.7899905,
+  "src": "guiadesurfing «Cómo llegar», llevado al punto más cercano de la costa de OSM",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9449
+ },
+ "aguas-dulces": {
+  "lat": -34.2827497,
+  "lon": -53.7811307,
+  "src": "guiadesurfing «Cómo llegar», llevado al punto más cercano de la costa de OSM",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9473
+ },
+ "la-viuda-pdd": {
+  "lat": -34.05729,
+  "lon": -53.54657,
+  "src": "OSM natural=beach «Playa de La Viuda»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9579
+ },
+ "bahia-punta-del-diablo": {
+  "lat": -34.0445,
+  "lon": -53.53743,
+  "src": "OSM natural=beach «Playa de los Pescadores» (la bahía de Punta del Diablo)",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9585
+ },
+ "el-rivero-pdd": {
+  "lat": -34.03976,
+  "lon": -53.53925,
+  "src": "OSM natural=beach «Playa del Rivero»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9587
+ },
+ "pesqueros-sta-teresa": {
+  "lat": -34.006,
+  "lon": -53.532,
+  "src": "sin nombre en OSM: inferida (izquierdas desde el point → al S de Punta del Barco, OSM cape) - baja confianza",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9603
+ },
+ "la-moza-sta-teresa": {
+  "lat": -33.9738,
+  "lon": -53.53082,
+  "src": "OSM natural=beach «Playa de la Moza»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9618
+ },
+ "playa-grande-sta-teresa": {
+  "lat": -34.0194655,
+  "lon": -53.5416126,
+  "src": "guiadesurfing «Cómo llegar», llevado al punto más cercano de la costa de OSM",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9597
+ },
+ "playa-del-barco-sta-teresa": {
+  "lat": -33.9935931,
+  "lon": -53.534435,
+  "src": "guiadesurfing «Cómo llegar», llevado al punto más cercano de la costa de OSM",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9609
+ },
+ "cerro-chato-sta-teresa": {
+  "lat": -33.9858182,
+  "lon": -53.5295051,
+  "src": "OSM natural=cape «Punta Cerro Chato»",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9612
+ },
+ "las-achiras-sta-teresa": {
+  "lat": -33.9813824,
+  "lon": -53.53241,
+  "src": "guiadesurfing «Cómo llegar», llevado al punto más cercano de la costa de OSM",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9614
+ },
+ "la-coronilla": {
+  "lat": -33.9009178,
+  "lon": -53.5084103,
+  "src": "guiadesurfing «Cómo llegar», llevado al punto más cercano de la costa de OSM",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9652
+ },
+ "barra-del-chuy": {
+  "lat": -33.7620413,
+  "lon": -53.3914545,
+  "src": "guiadesurfing «Cómo llegar», llevado al punto más cercano de la costa de OSM",
+  "z": 15,
+  "size": 1024,
+  "m_per_px": 3.9716
+ }
+}
